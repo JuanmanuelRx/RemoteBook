@@ -1,0 +1,529 @@
+import SplashView from "../views/SplashView.js";
+import HomeView from "../views/HomeView.js";
+import LibraryView from "../views/LibraryView.js";
+import CollectionView from "../views/CollectionView.js";
+import AddBookView from "../views/AddBookView.js";
+import LoginView from "../views/LoginView.js";
+import ProfileView from "../views/ProfileView.js";
+import SettingsView from "../views/SettingsView.js";
+import { initialBooks } from "../data/catalog.js";
+
+const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
+const BOOKS_STORAGE_KEY = "remotebook-books";
+const SETTINGS_STORAGE_KEY = "remotebook-settings";
+const HISTORY_STORAGE_KEY = "remotebook-history";
+
+const DEFAULT_SETTINGS = {
+  appearance: { theme: "light", fontSize: "medium", language: "es" },
+  notifications: {
+    enabled: true,
+    events: { bookAdded: true, collectionAdded: true, collectionRemoved: true, bookOpened: false, limitReached: true },
+    sound: false,
+    soundFile: "assets/audio/myMind_acusticGuitar.mp3",
+    vibration: false,
+    dnd: { enabled: false, start: "22:00", end: "08:00" }
+  },
+  privacy: { camera: false, imageUpload: true, history: true, analytics: false },
+  performance: { network: "any", backgroundDownload: false, autoDownload: false, quality: "normal", cache: "standard" },
+  behavior: { autoplay: false, order: "title-asc", units: "metric", preview: true }
+};
+
+export default class AppController {
+  constructor() {
+    this.splashView = new SplashView();
+    this.homeView = new HomeView();
+    this.libraryView = new LibraryView();
+    this.collectionView = new CollectionView();
+    this.addBookView = new AddBookView();
+    this.loginView = new LoginView();
+    this.profileView = new ProfileView();
+    this.settingsView = new SettingsView();
+
+    this.user = {
+      name: "Usuario RemoteBook",
+      email: "usuario@remotebook.com",
+      password: "remote-BOOK",
+    };
+
+    this.selectedGenres = [];
+    this.showAllGenres = false;
+    this.searchMode = "OR";
+    this.books = this.loadBooks();
+    this.collectionIds = this.loadCollectionIds();
+    this.settings = this.loadSettings();
+    this.applySettings();
+  }
+
+  start() {
+    setTimeout(() => this.showHome(), 500);
+  }
+
+  loadBooks() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(BOOKS_STORAGE_KEY) || "null");
+      if (Array.isArray(stored)) return stored;
+    } catch (error) {
+      console.warn("No se pudo recuperar el catálogo guardado:", error);
+    }
+    return [...initialBooks];
+  }
+
+  saveBooks() {
+    try {
+      localStorage.setItem(BOOKS_STORAGE_KEY, JSON.stringify(this.books));
+    } catch (error) {
+      console.warn("No se pudo guardar el catálogo:", error);
+    }
+  }
+
+  loadCollectionIds() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(COLLECTION_STORAGE_KEY) || "[]");
+      if (!Array.isArray(stored)) return [];
+      return [...new Set(stored.map(Number))]
+        .filter((id) => this.books.some((book) => book.id === id))
+        .slice(0, 10);
+    } catch (error) {
+      console.warn("No se pudo recuperar la colección guardada:", error);
+      return [];
+    }
+  }
+
+  saveCollectionIds() {
+    try {
+      localStorage.setItem(COLLECTION_STORAGE_KEY, JSON.stringify(this.collectionIds));
+    } catch (error) {
+      console.warn("No se pudo guardar la colección:", error);
+    }
+  }
+
+  getCollectionBooks() {
+    return this.collectionIds
+      .map((id) => this.books.find((book) => book.id === id))
+      .filter(Boolean);
+  }
+
+  showHome() {
+    this.homeView.render(
+      this.books,
+      this.selectedGenres,
+      this.showAllGenres,
+      this.searchMode,
+      this.collectionIds,
+      this.settings.behavior.order
+    );
+
+    document.querySelectorAll(".genre-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const genre = button.dataset.genre;
+        if (genre === "Todos") {
+          this.selectedGenres = [];
+        } else {
+          this.selectedGenres = this.selectedGenres.includes(genre)
+            ? this.selectedGenres.filter((item) => item !== genre)
+            : [...this.selectedGenres, genre];
+        }
+        this.showHome();
+      });
+    });
+
+    document.querySelectorAll(".mode-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.searchMode = button.dataset.mode === "AND" ? "AND" : "OR";
+        this.showHome();
+      });
+    });
+
+    document.getElementById("toggle-genres")?.addEventListener("click", () => {
+      this.showAllGenres = !this.showAllGenres;
+      this.showHome();
+    });
+
+    document.getElementById("search-book")?.addEventListener("input", (event) => {
+      const search = event.target.value.toLocaleLowerCase("es").trim();
+      document.querySelectorAll(".ranking-item").forEach((item) => {
+        item.style.display = item.textContent.toLocaleLowerCase("es").includes(search) ? "" : "none";
+      });
+    });
+
+    document.querySelectorAll(".book-button").forEach((button) => {
+      button.addEventListener("click", () => this.showLibrary(Number(button.dataset.bookId), "home"));
+    });
+
+    document.getElementById("home-nav")?.addEventListener("click", () => this.showHome());
+    document.getElementById("collection-nav")?.addEventListener("click", () => this.showCollection());
+    document.getElementById("add-book")?.addEventListener("click", () => this.showAddBook());
+    document.getElementById("settings-button")?.addEventListener("click", () => this.showSettings());
+    document.getElementById("settings-nav")?.addEventListener("click", () => this.showSettings());
+    this.translateCurrentView();
+  }
+
+  showCollection() {
+    this.collectionView.render(this.getCollectionBooks(), this.settings.behavior.order);
+    document.getElementById("home-nav")?.addEventListener("click", () => this.showHome());
+    document.getElementById("collection-nav")?.addEventListener("click", () => this.showCollection());
+    document.getElementById("go-catalog")?.addEventListener("click", () => this.showHome());
+    document.querySelectorAll(".book-button").forEach((button) => {
+      button.addEventListener("click", () => this.showLibrary(Number(button.dataset.bookId), "collection"));
+    });
+    document.getElementById("add-book")?.addEventListener("click", () => this.showAddBook());
+    document.getElementById("settings-button")?.addEventListener("click", () => this.showSettings());
+    document.getElementById("settings-nav")?.addEventListener("click", () => this.showSettings());
+    this.translateCurrentView();
+  }
+
+  showLibrary(bookId, returnTo = "home") {
+    const selectedBook = this.books.find((book) => book.id === bookId);
+    if (!selectedBook) {
+      console.error(`No se ha encontrado el contenido con id ${bookId}.`);
+      return;
+    }
+
+    const isInCollection = this.collectionIds.includes(bookId);
+    this.libraryView.render(selectedBook, isInCollection, this.collectionIds.length);
+    this.translateCurrentView();
+    this.recordBookVisit(bookId);
+    this.notify("bookOpened", "Ficha del libro", `Has abierto «${selectedBook.title}».`);
+
+    const returnView = () => returnTo === "collection" ? this.showCollection() : this.showHome();
+    document.getElementById("back-home")?.addEventListener("click", returnView);
+    document.getElementById("back-home-footer")?.addEventListener("click", returnView);
+
+    document.querySelectorAll(".genre-link").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedGenres = [button.dataset.genre];
+        this.searchMode = "OR";
+        this.showAllGenres = true;
+        this.showHome();
+      });
+    });
+
+    document.getElementById("toggle-collection")?.addEventListener("click", () => {
+      if (this.collectionIds.includes(bookId)) {
+        this.collectionIds = this.collectionIds.filter((id) => id !== bookId);
+        this.notify("collectionRemoved", "Libro retirado", `«${selectedBook.title}» se ha quitado de Mi biblioteca.`);
+      } else {
+        if (this.collectionIds.length >= 10) {
+          this.notify("limitReached", "Biblioteca completa", "Has alcanzado el límite de 10 libros. Retira uno para añadir otro.");
+          return;
+        }
+        this.collectionIds.push(bookId);
+        this.notify("collectionAdded", "Libro guardado", `«${selectedBook.title}» se ha añadido a Mi biblioteca.`);
+      }
+      this.saveCollectionIds();
+      this.showLibrary(bookId, returnTo);
+    });
+  }
+
+  showAddBook() {
+    this.addBookView.render();
+    this.translateCurrentView();
+    document.getElementById("back-home")?.addEventListener("click", () => this.showHome());
+    document.getElementById("cancel-add-book")?.addEventListener("click", () => this.showHome());
+
+    document.getElementById("add-book-form")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const newBook = {
+        id: Date.now(),
+        title: document.getElementById("book-title").value.trim(),
+        author: document.getElementById("book-author").value.trim(),
+        description: document.getElementById("book-description").value.trim(),
+        image: document.getElementById("book-image").value.trim() || "assets/images/remotebook-icono.png",
+        publisher: document.getElementById("book-publisher").value.trim() || "No especificado",
+        publicationDate: document.getElementById("book-date").value || "No especificada",
+        genres: Array.from(document.querySelectorAll('input[name="book-genres"]:checked')).map((input) => input.value),
+        pages: document.getElementById("book-pages").value || "No especificado",
+        language: document.getElementById("book-language").value.trim() || "No especificado",
+        isbn: document.getElementById("book-isbn").value.trim() || "No especificado",
+        status: "En el catálogo",
+        format: "Físico",
+      };
+
+      this.books.push(newBook);
+      this.notify("bookAdded", "Libro añadido correctamente", `«${newBook.title}» ya está disponible en el catálogo.`);
+      this.books.sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
+      this.saveBooks();
+      // Al crear un libro se añade a la colección si todavía hay espacio.
+      if (this.collectionIds.length < 10) {
+        this.collectionIds.push(newBook.id);
+        this.saveCollectionIds();
+      }
+      this.selectedGenres = [];
+      this.showHome();
+    });
+  }
+
+  showLogin() {
+    this.loginView.render();
+    document.getElementById("login-form")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = document.getElementById("login-email").value;
+      const password = document.getElementById("login-password").value;
+      if (email.trim() === "" || password.trim() === "") return;
+      this.user.email = email;
+      this.showHome();
+    });
+    document.getElementById("guest-access")?.addEventListener("click", () => this.showHome());
+  }
+
+  showProfile() {
+    this.profileView.render(this.user, this.collectionIds.length);
+    document.getElementById("back-home")?.addEventListener("click", () => this.showHome());
+    document.getElementById("profile-library")?.addEventListener("click", () => this.showCollection());
+    document.getElementById("logout-button")?.addEventListener("click", () => this.showLogin());
+  }
+
+  loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "null");
+      if (!saved) return structuredClone(DEFAULT_SETTINGS);
+      return {
+        ...structuredClone(DEFAULT_SETTINGS),
+        ...saved,
+        appearance: { ...DEFAULT_SETTINGS.appearance, ...saved.appearance },
+        notifications: { ...DEFAULT_SETTINGS.notifications, ...saved.notifications,
+          events: { ...DEFAULT_SETTINGS.notifications.events, ...saved.notifications?.events },
+          dnd: { ...DEFAULT_SETTINGS.notifications.dnd, ...saved.notifications?.dnd } },
+        privacy: { ...DEFAULT_SETTINGS.privacy, ...saved.privacy },
+        performance: { ...DEFAULT_SETTINGS.performance, ...saved.performance },
+        behavior: { ...DEFAULT_SETTINGS.behavior, ...saved.behavior }
+      };
+    } catch (error) {
+      console.warn("No se pudo recuperar la configuración:", error);
+      return structuredClone(DEFAULT_SETTINGS);
+    }
+  }
+
+  saveSettings() {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    this.applySettings();
+  }
+
+  applySettings() {
+    document.body.classList.toggle("theme-dark", this.settings.appearance.theme === "dark");
+    document.documentElement.dataset.language = this.settings.appearance.language;
+    document.documentElement.lang = this.settings.appearance.language;
+    const themeColor = document.querySelector('meta[name="theme-color"]') || document.createElement("meta");
+    themeColor.name = "theme-color";
+    themeColor.content = this.settings.appearance.theme === "dark" ? "#171a1d" : "#0879ed";
+    if (!themeColor.parentNode) document.head.appendChild(themeColor);
+    const fontSizes = { small: "13px", medium: "17px", large: "22px" };
+    document.documentElement.style.setProperty("--app-font-size", fontSizes[this.settings.appearance.fontSize] || "17px");
+    document.documentElement.style.setProperty("--app-font-scale", this.settings.appearance.fontSize === "small" ? "0.92" : this.settings.appearance.fontSize === "large" ? "1.12" : "1");
+    this.translateCurrentView();
+  }
+
+  showSettings() {
+    const notificationStatus = "Notification" in window ? Notification.permission : "no compatible";
+    const contactsAvailable = Boolean(navigator.contacts?.select);
+    this.settingsView.render(this.settings, { notification: notificationStatus, contacts: contactsAvailable });
+    this.translateCurrentView();
+    document.getElementById("settings-back")?.addEventListener("click", () => this.showHome());
+    document.getElementById("home-nav")?.addEventListener("click", () => this.showHome());
+    document.getElementById("collection-nav")?.addEventListener("click", () => this.showCollection());
+    document.getElementById("add-book")?.addEventListener("click", () => this.showAddBook());
+
+    const simpleBindings = {
+      "setting-theme": ["appearance", "theme"], "setting-font": ["appearance", "fontSize"],
+      "setting-language": ["appearance", "language"], "setting-notifications": ["notifications", "enabled"],
+      "setting-sound": ["notifications", "sound"], "setting-sound-file": ["notifications", "soundFile"],
+      "setting-vibration": ["notifications", "vibration"], "setting-dnd": ["notifications", "dnd", "enabled"],
+      "setting-dnd-start": ["notifications", "dnd", "start"], "setting-dnd-end": ["notifications", "dnd", "end"],
+      "setting-camera": ["privacy", "camera"], "setting-image-upload": ["privacy", "imageUpload"],
+      "setting-history": ["privacy", "history"], "setting-analytics": ["privacy", "analytics"],
+      "setting-network": ["performance", "network"], "setting-background-download": ["performance", "backgroundDownload"],
+      "setting-auto-download": ["performance", "autoDownload"], "setting-quality": ["performance", "quality"],
+      "setting-cache": ["performance", "cache"], "setting-autoplay": ["behavior", "autoplay"],
+      "setting-order": ["behavior", "order"], "setting-units": ["behavior", "units"],
+      "setting-preview": ["behavior", "preview"]
+    };
+    Object.entries(simpleBindings).forEach(([id, path]) => {
+      const control = document.getElementById(id);
+      control?.addEventListener("change", () => {
+        let target = this.settings;
+        path.slice(0, -1).forEach((key) => target = target[key]);
+        target[path[path.length - 1]] = control.type === "checkbox" ? control.checked : control.value;
+        this.saveSettings();
+        if (id === "setting-language") {
+          this.showSettings();
+          return;
+        }
+        const status = document.getElementById("settings-save-status");
+        if (status) status.textContent = "Configuración guardada en este dispositivo.";
+      });
+    });
+    Object.entries(this.settings.notifications.events).forEach(([key, value]) => {
+      const control = document.getElementById(`alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`);
+      if (!control) return;
+      control.addEventListener("change", () => {
+        this.settings.notifications.events[key] = control.checked;
+        this.saveSettings();
+      });
+    });
+
+    document.getElementById("preview-sound")?.addEventListener("click", () => {
+      const audio = new Audio(this.settings.notifications.soundFile);
+      audio.volume = 0.45;
+      audio.play().catch(() => this.showToast("El navegador ha bloqueado la reproducción de audio."));
+    });
+    document.getElementById("request-notifications")?.addEventListener("click", async () => {
+      if (!("Notification" in window)) return this.showToast("Este navegador no admite notificaciones.");
+      const permission = await Notification.requestPermission();
+      const status = document.getElementById("notification-permission-status");
+      if (status) status.textContent = `Permiso del navegador: ${permission}`;
+      this.showToast(permission === "granted" ? "Notificaciones permitidas." : "No se ha concedido el permiso.");
+    });
+    document.getElementById("test-camera")?.addEventListener("click", async () => {
+      const status = document.getElementById("privacy-permission-status");
+      if (!this.settings.privacy.camera) {
+        if (status) status.textContent = "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (status) status.textContent = "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((track) => track.stop());
+        if (status) status.textContent = "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
+      } catch (error) {
+        if (status) status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
+      }
+    });
+    document.getElementById("test-location")?.addEventListener("click", () => {
+      const status = document.getElementById("privacy-permission-status");
+      if (!navigator.geolocation) { if (status) status.textContent = "Este navegador no admite geolocalización."; return; }
+      navigator.geolocation.getCurrentPosition(
+        () => { if (status) status.textContent = "Permiso de ubicación concedido. No se ha guardado tu posición."; },
+        (error) => { if (status) status.textContent = `No se pudo acceder a la ubicación: ${error.message}`; },
+        { enableHighAccuracy: false, timeout: 8000 }
+      );
+    });
+    document.getElementById("share-contact-info")?.addEventListener("click", async () => {
+      try {
+        const contacts = await navigator.contacts.select(["name", "email"], { multiple: false });
+        this.showToast(contacts.length ? "Contacto seleccionado. Todavía no se ha compartido ningún dato." : "No se seleccionó ningún contacto.");
+      } catch { this.showToast("No se pudo abrir el selector de contactos."); }
+    });
+    document.getElementById("clear-history")?.addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_STORAGE_KEY);
+      this.showToast("Historial de consultas borrado.");
+    });
+    document.getElementById("clear-cache")?.addEventListener("click", async () => {
+      if (!("caches" in window)) return this.showToast("La caché no está disponible en este navegador.");
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key.startsWith("remotebook-")).map((key) => caches.delete(key)));
+      this.showToast("Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.");
+    });
+  }
+
+  translateCurrentView() {
+    if (this.settings?.appearance?.language !== "en") return;
+    const dictionary = {
+      "Configuración": "Settings", "Inicio": "Home", "Mi biblioteca": "My library",
+      "Añadir": "Add", "Explorar catálogo": "Explore catalog", "Explorar por género": "Browse by genre",
+      "Selecciona uno o varios géneros": "Select one or more genres", "Coincidencia:": "Match:",
+      "OR · Cualquiera": "OR · Any", "AND · Todos": "AND · All", "Libros disponibles": "Available books",
+      "resultados": "results", "Ver todo ↓": "See all ↓", "Ver menos ↑": "See less ↑",
+      "Ver información →": "View details →", "Mi biblioteca personal": "My personal library",
+      "Tu colección de libros. Puedes guardar hasta 10 títulos.": "Your book collection. You can save up to 10 titles.",
+      "Mi colección": "My collection", "Añadir un libro": "Add a book", "Guardar libro": "Save book",
+      "Cancelar": "Cancel", "← Volver": "← Back", "← Volver al catálogo": "← Back to catalog",
+      "Sinopsis": "Synopsis", "Información general": "General information", "Estado": "Status",
+      "Editorial": "Publisher", "Fecha de publicación": "Publication date", "Número de páginas": "Number of pages",
+      "Idioma": "Language", "Géneros literarios": "Genres", "Descripción": "Description",
+      "Apariencia y diseño": "Appearance & design", "Personaliza cómo se muestra la aplicación.": "Customize how the app looks.",
+      "Tema": "Theme", "Claro · Azul y blanco": "Light · Blue and white", "Oscuro · Naranja y negro": "Dark · Orange and black",
+      "Tamaño de fuente": "Font size", "Pequeño · 10–16 px": "Small · 10–16 px", "Mediano · 14–20 px": "Medium · 14–20 px", "Grande · 18–26 px": "Large · 18–26 px",
+      "Notificaciones": "Notifications", "Elige cuándo y cómo quieres recibir avisos.": "Choose when and how you receive alerts.",
+      "Activar alertas": "Enable alerts", "Tipos de alertas": "Alert types", "Libro añadido correctamente": "Book added successfully",
+      "Libro guardado en Mi biblioteca": "Book saved to My library", "Libro retirado de Mi biblioteca": "Book removed from My library",
+      "Al abrir la ficha de un libro": "When opening a book detail", "Límite de 10 libros alcanzado": "10-book limit reached",
+      "Sonidos de aviso": "Alert sounds", "Sonido": "Sound", "▶ Escuchar sonido": "▶ Preview sound",
+      "Permitir notificaciones": "Allow notifications", "Vibración": "Vibration", "Activar horario de silencio": "Enable quiet hours",
+      "Privacidad y permisos": "Privacy & permissions", "Controla los permisos que RemoteBook podrá solicitar cuando utilices una función.": "Control which permissions RemoteBook may request when you use a feature.",
+      "Rendimiento, datos y almacenamiento": "Performance, data & storage", "Comportamiento y funciones": "Behavior & features",
+      "Soporte e información legal": "Support & legal information", "Los cambios se guardan automáticamente en este dispositivo.": "Changes are saved automatically on this device.",
+      "Ayuda": "Help", "Canal de soporte pendiente de configurar": "Support channel to be configured", "Versión": "Version",
+      "Política de privacidad": "Privacy policy", "Términos y condiciones": "Terms and conditions",
+      "Permitir uso de cámara": "Allow camera access", "Permitir seleccionar imágenes del dispositivo": "Allow selecting images from this device",
+      "Guardar historial de libros consultados": "Save viewed-book history", "Permitir analítica de uso local": "Allow local usage analytics",
+      "Permitir descargas en segundo plano": "Allow background downloads", "Descargar automáticamente libros de Mi biblioteca": "Automatically download books in My library",
+      "Reproducción automática": "Autoplay", "Orden del catálogo": "Catalog order", "Unidades de medida": "Units of measurement",
+      "Mostrar vista previa de contenido": "Show content preview", "Solo Wi-Fi": "Wi-Fi only", "Wi-Fi o datos móviles": "Wi-Fi or mobile data",
+      "Busca libros y añádelos a tu colección personal.": "Find books and add them to your personal collection.",
+      "Tu biblioteca está vacía": "Your library is empty", "Explora el catálogo, abre la ficha de un libro y pulsa «Añadir a mi biblioteca» para guardarlo aquí.": "Explore the catalog, open a book and select “Add to my library” to save it here.",
+      "Pulsa un género para buscar libros relacionados": "Select a genre to find related books", "Añadir a mi biblioteca": "Add to my library",
+      "Quitar de mi biblioteca": "Remove from my library", "Sin género asignado": "No genre assigned",
+      "En mi biblioteca": "In my library", "En el catálogo": "In the catalog", "Volver": "Back",
+      "Mi perfil": "My profile", "Personaliza RemoteBook": "Customize RemoteBook",
+      "Busca libros y añádelos a tu colección personal.": "Find books and add them to your personal collection." ,
+      "Calidad multimedia": "Media quality", "Gestión de caché": "Cache management", "Limpiar caché de la aplicación": "Clear app cache",
+      "Borrar historial de consultas": "Clear viewing history", "Comprobar permiso de cámara": "Check camera permission", "Comprobar permiso de ubicación": "Check location permission", "Seleccionar contacto": "Select contact"
+    };
+    const root = document.getElementById("app");
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const original = node.nodeValue;
+      const trimmed = original.trim();
+      if (dictionary[trimmed]) node.nodeValue = original.replace(trimmed, dictionary[trimmed]);
+    });
+    root.querySelectorAll(".nav-item small").forEach((label) => {
+      const match = label.textContent.match(/^Mi biblioteca \((\d+\/10)\)$/);
+      if (match) label.textContent = `My library (${match[1]})`;
+    });
+    root.querySelectorAll("input[placeholder], textarea[placeholder]").forEach((input) => {
+      const placeholders = { "Buscar por título o autor...": "Search by title or author...", "Introduce el título": "Enter the title", "Nombre del autor": "Author name", "Describe el contenido...": "Describe the content..." };
+      if (placeholders[input.placeholder]) input.placeholder = placeholders[input.placeholder];
+    });
+  }
+
+  recordBookVisit(bookId) {
+    if (!this.settings.privacy.history) return;
+    try {
+      const history = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "[]");
+      history.unshift({ id: bookId, date: new Date().toISOString() });
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, 100)));
+    } catch (error) { console.warn("No se pudo guardar el historial:", error); }
+  }
+
+  isDoNotDisturb() {
+    const dnd = this.settings.notifications.dnd;
+    if (!dnd.enabled) return false;
+    const now = new Date();
+    const current = now.getHours() * 60 + now.getMinutes();
+    const [sh, sm] = dnd.start.split(":").map(Number);
+    const [eh, em] = dnd.end.split(":").map(Number);
+    const start = sh * 60 + sm, end = eh * 60 + em;
+    return start === end ? true : start < end ? current >= start && current < end : current >= start || current < end;
+  }
+
+  notify(event, title, message) {
+    const config = this.settings.notifications;
+    if (!config.enabled || !config.events[event] || this.isDoNotDisturb()) return;
+    this.showToast(message);
+    if (config.sound) {
+      const audio = new Audio(config.soundFile);
+      audio.volume = 0.35;
+      audio.play().catch(() => {});
+    }
+    if (config.vibration && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification(title, { body: message, icon: "assets/images/remotebook-icono.png" }); } catch {}
+    }
+  }
+
+  showToast(message) {
+    document.querySelector(".remotebook-toast")?.remove();
+    const toast = document.createElement("div");
+    toast.className = "remotebook-toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    window.setTimeout(() => toast.remove(), 3500);
+  }
+}

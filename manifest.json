@@ -1,0 +1,33 @@
+{
+  "_comment_definition": "El manifest.json (conocido oficialmente como Web App Manifest) es un archivo de configuración en formato JSON que actúa como el contrato de identidad y comportamiento entre tu aplicación web y el sistema operativo del teléfono móvil (Android o iOS). El manifiesto le comunica al navegador del usuario (y al sistema operativo del móvil) las siguientes reglas y características de tu app.",
+  "_comment_author": "Configuración PWA desarrollada para el curso 26/27 - Profesora Ramos",
+  "_comment_purpose": "Define la identidad, colores, icono y comportamiento nativo (standalone) de la aplicación.",
+  
+  "name": "RemoteBook",
+  "short_name": "RemoteBook",
+  "author": "Juan Manuel Castillo Vasquez",
+  "_comment_short_name": "Define la apariencia en el dispositivo: Le dice al sistema qué nombre mostrar bajo el icono (short_name), qué icono utilizar (icons/averiguad cual es el icono a usar), qué resolución tiene y qué colores corporativos usar (elegid un color para el fondo de carga y la barra de estado).",
+
+  "start_url": "./index.html",
+  "_comment_start_url": "Establece el punto de partida (start_url): Le indica exactamente al sistema operativo qué archivo o ruta debe cargar el motor cuando el usuario pulsa el icono en el escritorio de su móvil.",
+
+  "display": "standalone",
+  "_comment_display": "Controla el modo de ejecución (standalone): Es el responsable de transformar la interfaz para que parezca una app nativa. Obliga al navegador a ocultar la barra de direcciones, los botones de retroceso/avance del navegador y las pestañas, haciendo que la aplicación se ejecute a pantalla completa en su propia ventana independiente.",
+
+  "background_color": "#81D8D0",
+  "theme_color": "#81D8D0",
+  "_comment_colors": "Define la paleta cromática de la PWA. Se usa el color verde azulado turquesa (#81D8D0) para la pantalla de carga y la barra de estado del móvil.",
+  "description": "PWA DAM2B con arquitectura SPA y MVC modular",
+
+  
+  "icons": [
+    {
+      "src": "./assets/images/remotebook-icono.png",
+      "sizes": "512x512",
+      "type": "imagenes/png",
+      "_comment_purpose": "Define cómo el móvil puede recortar el icono: 'any' lo muestra normal y 'maskable' permite que Android lo adapte a formas circulares o cuadradas sin romper el diseño.",
+      "purpose": "any maskable"
+    }
+  ],
+  "_comment_installable_feature": "Informa que la web es instalable: Cuando el navegador detecta que una página web tiene un manifiesto válido vinculado en el head, activa los mecanismos internos para permitir que el usuario añada la app a su pantalla de inicio."
+}

@@ -1,0 +1,17 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Iniciar PWA con Vista Móvil",
+            "type": "shell",
+            "command": "echo 'Inicia tu Go Live habitual y usa el comando Mobile Preview'",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "runOptions": {
+                "runOn": "folderOpen"
+            }
+        }
+    ]
+}

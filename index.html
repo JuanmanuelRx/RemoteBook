@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoteBook</title>
+  <!-- ================= METADATOS DE SEO BÁSICO Y AVANZADO ================= -->
+  <meta name="description" content="RemoteBook: gestiona tus libros y audiovisuales.">
+  <meta name="keywords" content="PWA, Progressive Web App, DAM2B, MVC, JavaScript ES6, Aplicación Móvil, Desarrollo Web">
+  <meta name="author" content="Juan Manuel Castillo Vasquez (Curso 26/27)">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color-light" content="#0879ed">
+  <meta name="theme-color-dark" content="#ed7708">
+  <!-- ================= ENLACES DE ESTILOS, MANIFIESTO E ICONOS ================= -->
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./assets/images/remotebook-icono.png" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/images/remotebook-icono.png">
+</head>
+<body>
+  <!-- Contenedor principal de la aplicación -->
+  <main id="app">
+    <!-- Las vistas se cargarán aquí mediante JavaScript -->
+  </main>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./serviceWorker.js')
+          .then(reg => console.log('OK! Service Worker registrado con éxito:', reg.scope))
+          .catch(err => console.log('ERROR! Error al registrar el Service Worker:', err));
+      });
+    }
+  </script>
+  <!-- Punto de entrada JavaScript -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
