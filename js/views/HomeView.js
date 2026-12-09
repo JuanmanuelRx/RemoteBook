@@ -11,24 +11,37 @@ export default class HomeView {
   }
 
   getBookGenres(book) {
-    return Array.isArray(book.genres) ? book.genres : book.genre ? [book.genre] : [];
+    return Array.isArray(book.genres)
+      ? book.genres
+      : book.genre
+        ? [book.genre]
+        : [];
   }
 
   render(books, selectedGenres = [], showAllGenres = false, searchMode = "OR", collectionIds = [], order = "title-asc") {
-    const allGenres = [...new Set([
-      ...this.extraGenres,
-      ...books.flatMap((book) => this.getBookGenres(book)),
-    ])].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+    // Primero se muestran los géneros que realmente existen en el catálogo.
+    const catalogGenres = [...new Set(
+      books.flatMap((book) => this.getBookGenres(book))
+    )].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
 
+    // Los géneros adicionales aparecen después, como opciones complementarias.
+    const additionalGenres = this.extraGenres
+      .filter((genre) => !catalogGenres.some(
+        (catalogGenre) => catalogGenre.localeCompare(genre, "es", { sensitivity: "base" }) === 0
+      ))
+      .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+    const allGenres = [...catalogGenres, ...additionalGenres];
     const visibleGenres = showAllGenres ? allGenres : allGenres.slice(0, 8);
-    const visibleBooks = books
-      .filter((book) => {
-        if (selectedGenres.length === 0) return true;
-        const bookGenres = this.getBookGenres(book);
-        return searchMode === "AND"
-          ? selectedGenres.every((genre) => bookGenres.includes(genre))
-          : selectedGenres.some((genre) => bookGenres.includes(genre));
-      });
+
+    const visibleBooks = books.filter((book) => {
+      if (selectedGenres.length === 0) return true;
+      const bookGenres = this.getBookGenres(book);
+      return searchMode === "AND"
+        ? selectedGenres.every((genre) => bookGenres.includes(genre))
+        : selectedGenres.some((genre) => bookGenres.includes(genre));
+    });
+
     visibleBooks.sort((a, b) => {
       if (order === "title-desc") return b.title.localeCompare(a.title, "es", { sensitivity: "base" });
       if (order === "recent") return Number(b.id) - Number(a.id);
@@ -42,7 +55,10 @@ export default class HomeView {
             <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="header-logo">
             <h1>RemoteBook</h1>
           </div>
-          <button class="profile-button settings-shortcut" type="button" id="settings-button" aria-label="Configuración">⚙</button>
+          <button class="profile-button" type="button" id="profile-button"
+            aria-label="Abrir perfil" title="Perfil">
+            <span aria-hidden="true">👤</span>
+          </button>
         </header>
 
         <main class="home-content">
@@ -62,17 +78,22 @@ export default class HomeView {
                 ${showAllGenres ? "Ver menos ↑" : "Ver todo ↓"}
               </button>
             </div>
+
             <div class="genre-list ${showAllGenres ? "expanded" : ""}">
-              <button class="genre-button ${selectedGenres.length === 0 ? "active" : ""}" data-genre="Todos" type="button">Todos</button>
+              <button class="genre-button ${selectedGenres.length === 0 ? "active" : ""}"
+                data-genre="Todos" type="button">Todos</button>
               ${visibleGenres.map((genre) => `
                 <button class="genre-button ${selectedGenres.includes(genre) ? "active" : ""}"
                   data-genre="${this.escapeHTML(genre)}" type="button">${this.escapeHTML(genre)}</button>
               `).join("")}
             </div>
-            <div class="genre-search-mode" role="group" aria-label="Modo de búsqueda por géneros">
-              <span>Coincidencia:</span>
-              <button type="button" class="mode-button ${searchMode === "OR" ? "active" : ""}" data-mode="OR">OR · Cualquiera</button>
-              <button type="button" class="mode-button ${searchMode === "AND" ? "active" : ""}" data-mode="AND">AND · Todos</button>
+
+            <div class="genre-search-mode" role="group" aria-label="Tipo de coincidencia de géneros">
+              <span>Tipo de coincidencia:</span>
+              <button type="button" class="mode-button ${searchMode === "OR" ? "active" : ""}"
+                data-mode="OR" aria-pressed="${searchMode === "OR"}">Generalizado</button>
+              <button type="button" class="mode-button ${searchMode === "AND" ? "active" : ""}"
+                data-mode="AND" aria-pressed="${searchMode === "AND"}">Específico</button>
             </div>
           </section>
 
@@ -87,7 +108,7 @@ export default class HomeView {
                 return `
                   <article class="ranking-item">
                     <span class="ranking-number">${index + 1}</span>
-                    <button class="book-button" type="button" data-book-id="${book.id}">
+                    <button class="book-button" type="button" data-book-id="${this.escapeHTML(book.id)}">
                       <img src="${this.escapeHTML(book.image)}" alt="Portada de ${this.escapeHTML(book.title)}" class="ranking-cover">
                       <div class="ranking-information">
                         <h3>${this.escapeHTML(book.title)}</h3>
@@ -99,16 +120,27 @@ export default class HomeView {
                       </div>
                     </button>
                   </article>`;
-              }).join("") : `<div class="empty-books"><p>No hay libros con ${selectedGenres.length ? "esa combinación de géneros" : "ese criterio de búsqueda"}.</p></div>`}
+              }).join("") : `
+                <div class="empty-books">
+                  <p>No hay libros con ${selectedGenres.length ? "esa combinación de géneros" : "ese criterio de búsqueda"}.</p>
+                </div>`}
             </div>
           </section>
         </main>
 
-        <footer class="bottom-navigation">
-          <button class="nav-item active" type="button" id="home-nav"><span>⌂</span><small>Inicio</small></button>
-          <button class="nav-item" type="button" id="collection-nav"><span>▤</span><small>Mi biblioteca (${collectionIds.length}/10)</small></button>
-          <button class="nav-item" type="button" id="add-book"><span>＋</span><small>Añadir</small></button>
-          <button class="nav-item" type="button" id="settings-nav"><span>⚙</span><small>Configuración</small></button>
+        <footer class="bottom-navigation" aria-label="Navegación principal">
+          <button class="nav-item active" type="button" id="home-nav" aria-current="page">
+            <span aria-hidden="true">⌂</span><small>Inicio</small>
+          </button>
+          <button class="nav-item" type="button" id="collection-nav">
+            <span aria-hidden="true">▤</span><small>Mi biblioteca (${collectionIds.length}/10)</small>
+          </button>
+          <button class="nav-item" type="button" id="add-book">
+            <span aria-hidden="true">＋</span><small>Añadir</small>
+          </button>
+          <button class="nav-item" type="button" id="settings-nav">
+            <span aria-hidden="true">⚙</span><small>Configuración</small>
+          </button>
         </footer>
       </div>`;
   }

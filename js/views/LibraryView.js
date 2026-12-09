@@ -17,9 +17,12 @@ export default class LibraryView {
           <button type="button" id="back-home" class="back-button">← Volver</button>
           <h1>RemoteBook</h1>
         </header>
+
         <main class="book-detail-content">
           <section class="book-detail-top">
-            <div class="detail-cover"><img src="${value("image", "assets/images/remotebook-icono.png")}" alt="Portada de ${value("title")}"></div>
+            <div class="detail-cover">
+              <img src="${value("image", "assets/images/remotebook-icono.png")}" alt="Portada de ${value("title")}">
+            </div>
             <div class="detail-main-info">
               <h2>${value("title")}</h2>
               <p class="detail-author">${value("author")}</p>
@@ -34,10 +37,12 @@ export default class LibraryView {
               </div>
             </div>
           </section>
+
           <section class="book-description-section">
             <h2>Sinopsis</h2>
             <p>${value("description", "No hay una descripción disponible.")}</p>
           </section>
+
           <section class="book-data-section">
             <h2>Información general</h2>
             <div class="book-data-list">
@@ -49,6 +54,7 @@ export default class LibraryView {
               ${this.dataRow("ISBN", value("isbn"))}
             </div>
           </section>
+
           <section class="book-status-section">
             <h2>Mi colección</h2>
             <div class="book-data-list">
@@ -57,6 +63,7 @@ export default class LibraryView {
             </div>
           </section>
         </main>
+
         <footer class="detail-footer">
           <button type="button" id="back-home-footer" class="return-button">← Volver al catálogo</button>
         </footer>

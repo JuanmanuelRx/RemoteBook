@@ -2325,3 +2325,211 @@ button:disabled {
         transition-duration: .01ms !important;
     }
 }
+
+
+/* ==========================================================
+   REMOTEBOOK · AJUSTES FINALES DE HOMEVIEW Y LIBRARYVIEW
+   Sección independiente para localizar y mantener estos cambios.
+   Los colores se heredan de las variables --rb-* del tema activo.
+========================================================== */
+
+/* 1. HOMEVIEW: cabecera, logotipo y acceso al perfil */
+.home-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+}
+
+.home-header .brand {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.home-header .profile-button {
+    display: inline-flex;
+    flex: 0 0 46px;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid var(--rb-border);
+    border-radius: 50%;
+    background: var(--rb-accent-soft);
+    color: var(--rb-accent);
+    cursor: pointer;
+    transition: background-color .18s ease, border-color .18s ease;
+}
+
+.home-header .profile-button span {
+    font-size: 21px;
+    line-height: 1;
+}
+
+.home-header .profile-button:hover {
+    border-color: var(--rb-accent);
+    background: var(--rb-surface-soft);
+}
+
+body.theme-dark .home-header .profile-button {
+    background: var(--rb-accent-soft);
+    color: var(--rb-accent);
+}
+
+/* 2. HOMEVIEW: coincidencia generalizada y específica */
+.genre-search-mode {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.genre-search-mode > span {
+    color: var(--rb-muted);
+    font-weight: 600;
+}
+
+.genre-search-mode .mode-button {
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 1px solid var(--rb-border);
+    border-radius: 10px;
+    background: var(--rb-surface);
+    color: var(--rb-text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease;
+}
+
+.genre-search-mode .mode-button.active {
+    border-color: var(--rb-accent);
+    background: var(--rb-accent-soft);
+    color: var(--rb-accent-text);
+}
+
+.genre-search-mode .mode-button:hover {
+    border-color: var(--rb-accent);
+}
+
+/* 3. NAVEGACIÓN INFERIOR: botones de tamaño constante */
+.bottom-navigation {
+    z-index: 30;
+    box-sizing: border-box;
+    gap: 6px;
+    padding: 9px 10px max(9px, env(safe-area-inset-bottom));
+}
+
+.bottom-navigation .nav-item {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 25%;
+    min-width: 0;
+    min-height: 58px;
+    margin: 0;
+    padding: 6px 3px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--rb-muted);
+    font-weight: 600;
+    line-height: 1.15;
+    transform: none;
+    box-shadow: none;
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease;
+}
+
+.bottom-navigation .nav-item span {
+    display: block;
+    font-size: 21px;
+    line-height: 1;
+}
+
+.bottom-navigation .nav-item small {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bottom-navigation .nav-item.active {
+    border-color: var(--rb-accent);
+    background: var(--rb-accent-soft);
+    color: var(--rb-accent-text);
+    font-weight: 600;
+    transform: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rb-accent) 12%, transparent);
+}
+
+.bottom-navigation .nav-item:active {
+    transform: none;
+}
+
+.bottom-navigation .nav-item:hover:not(.active) {
+    border-color: var(--rb-border);
+    background: var(--rb-surface-soft);
+    color: var(--rb-text);
+}
+
+body.theme-dark .bottom-navigation {
+    background: var(--rb-surface);
+    border-color: var(--rb-border);
+}
+
+body.theme-dark .bottom-navigation .nav-item.active {
+    border-color: var(--rb-accent);
+    background: var(--rb-accent-soft);
+    color: #ffc184;
+}
+
+/* 4. LIBRARYVIEW: sinopsis e información en naranja claro en tema oscuro */
+body.theme-dark .library-detail-screen .book-description-section p,
+body.theme-dark .library-detail-screen .book-data-item span,
+body.theme-dark .library-detail-screen .book-data-item strong,
+body.theme-dark .library-detail-screen .detail-author,
+body.theme-dark .library-detail-screen .genre-instruction,
+body.theme-dark .library-detail-screen .collection-counter {
+    color: #ffc184;
+}
+
+body.theme-dark .library-detail-screen .book-description-section h2,
+body.theme-dark .library-detail-screen .book-data-section h2,
+body.theme-dark .library-detail-screen .book-status-section h2 {
+    color: #f4f1ed;
+}
+
+/* 5. Adaptación de los controles a pantallas estrechas */
+@media (max-width: 420px) {
+    .home-screen {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .bottom-navigation {
+        gap: 3px;
+        padding-right: 5px;
+        padding-left: 5px;
+    }
+
+    .bottom-navigation .nav-item {
+        min-height: 56px;
+        padding-right: 1px;
+        padding-left: 1px;
+    }
+
+    .bottom-navigation .nav-item small {
+        font-size: 9px;
+    }
+}
