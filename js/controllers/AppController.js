@@ -128,38 +128,58 @@ export default class AppController {
 
   bindGlobalActions() {
     this.app = document.getElementById("app");
+
+    // Delegación de eventos: los botones siguen funcionando aunque cada vista
+    // vuelva a generar su HTML mediante innerHTML.
     this.app.addEventListener("click", (event) => {
-      const trigger = event.target.closest("[data-action]");
-      if (!trigger) return;
-      const { action, view, bookId, genre, mode } = trigger.dataset;
-      switch (action) {
-        case "navigate":
-          this.navigate(view);
+      const button = event.target.closest("button");
+      if (!button || !this.app.contains(button)) return;
+
+      // Filtros de HomeView.
+      if (button.classList.contains("genre-button")) {
+        this.toggleGenre(button.dataset.genre);
+        return;
+      }
+
+      if (button.classList.contains("mode-button")) {
+        this.setSearchMode(button.dataset.mode);
+        return;
+      }
+
+      // Abrir una ficha desde el catálogo o desde Mi biblioteca.
+      if (button.classList.contains("book-button")) {
+        const returnTo = button.closest(".collection-screen")
+          ? "collection"
+          : "home";
+        this.navigate("library", {
+          bookId: Number(button.dataset.bookId),
+          returnTo,
+        });
+        return;
+      }
+
+      // Navegación principal compartida por HomeView, CollectionView y SettingsView.
+      switch (button.id) {
+        case "profile-button":
+          this.navigate("profile");
           break;
-        case "openBook":
-          this.navigate("library", {
-            bookId: Number(bookId),
-            returnTo: this.currentView,
-          });
-          break;
-        case "toggleGenre":
-          this.toggleGenre(genre);
-          break;
-        case "setMode":
-          this.setSearchMode(mode);
-          break;
-        case "toggleCollection":
-          this.toggleCollection(Number(bookId));
-          break;
-        case "toggleGenres":
+        case "toggle-genres":
           this.showAllGenres = !this.showAllGenres;
           this.navigate("home");
           break;
-        case "goCatalog":
+        case "home-nav":
+        case "go-catalog":
           this.navigate("home");
           break;
-        case "back":
-          this.navigate(this.currentParams.returnTo ?? "home");
+        case "collection-nav":
+          this.navigate("collection");
+          break;
+        case "add-book":
+          this.navigate("addBook");
+          break;
+        case "settings-nav":
+        case "settings-button":
+          this.navigate("settings");
           break;
       }
     });
@@ -254,29 +274,6 @@ export default class AppController {
       this.getCollectionBooks(),
       this.settings.behavior.order,
     );
-    document
-      .getElementById("home-nav")
-      ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("collection-nav")
-      ?.addEventListener("click", () => this.showCollection());
-    document
-      .getElementById("go-catalog")
-      ?.addEventListener("click", () => this.showHome());
-    document.querySelectorAll(".book-button").forEach((button) => {
-      button.addEventListener("click", () =>
-        this.showLibrary(Number(button.dataset.bookId), "collection"),
-      );
-    });
-    document
-      .getElementById("add-book")
-      ?.addEventListener("click", () => this.showAddBook());
-    document
-      .getElementById("settings-button")
-      ?.addEventListener("click", () => this.showSettings());
-    document
-      .getElementById("settings-nav")
-      ?.addEventListener("click", () => this.showSettings());
     this.translateCurrentView();
   }
 
@@ -508,8 +505,13 @@ export default class AppController {
   }
 
   applySettings() {
-    document.documentElement.dataset.theme =
-      this.settings.appearance.theme === "dark" ? "dark" : "light";
+    const isDark = this.settings.appearance.theme === "dark";
+
+    // El CSS de la aplicación utiliza el selector body.theme-dark.
+    // Se conserva data-theme en html para compatibilidad con otros estilos.
+    document.body.classList.toggle("theme-dark", isDark);
+    document.body.classList.toggle("theme-light", !isDark);
+    document.documentElement.dataset.theme = isDark ? "dark" : "light";
     document.documentElement.dataset.language =
       this.settings.appearance.language;
     document.documentElement.lang = this.settings.appearance.language;
@@ -548,16 +550,6 @@ export default class AppController {
     document
       .getElementById("settings-back")
       ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("home-nav")
-      ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("collection-nav")
-      ?.addEventListener("click", () => this.showCollection());
-    document
-      .getElementById("add-book")
-      ?.addEventListener("click", () => this.showAddBook());
-
     const simpleBindings = {
       "setting-theme": ["appearance", "theme"],
       "setting-font": ["appearance", "fontSize"],
