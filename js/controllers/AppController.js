@@ -12,14 +12,12 @@ const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
 const BOOKS_STORAGE_KEY = "remotebook-books";
 const SETTINGS_STORAGE_KEY = "remotebook-settings";
 const HISTORY_STORAGE_KEY = "remotebook-history";
-
 // Usuario local de demostración
 const LOCAL_USER = {
   name: "Usuario RemoteBook",
   email: "user123@gmail.com",
   password: "remotebook1",
 };
-
 const DEFAULT_SETTINGS = {
   appearance: { theme: "light", fontSize: "medium", language: "es" },
   notifications: {
@@ -82,15 +80,93 @@ export default class AppController {
     this.collectionIds = this.loadCollectionIds();
     this.settings = this.loadSettings();
     this.applySettings();
+    this.currentView = null;
+    this.currentParams = {};
+    this.bindGlobalActions();
   }
 
   start() {
-    // Mostrar la pantalla de bienvenida
+    this.navigate("splash");
+    setTimeout(() => this.navigate("login"), 3000);
+  }
+
+  navigate(view, params = {}) {
+    if (!this.isAuthenticated && !["splash", "login"].includes(view)) {
+      view = "login";
+    }
+    switch (view) {
+      case "splash":
+        this.showSplash();
+        break;
+      case "login":
+        this.showLogin();
+        break;
+      case "home":
+        this.showHome(params);
+        break;
+      case "collection":
+        this.showCollection(params);
+        break;
+      case "library":
+        this.showLibrary(params.bookId, params.returnTo ?? "home");
+        break;
+      case "addBook":
+        this.showAddBook(params);
+        break;
+      case "profile":
+        this.showProfile(params);
+        break;
+      case "settings":
+        this.showSettings(params);
+        break;
+      default:
+        this.showHome(params);
+    }
+    this.currentView = view;
+    this.currentParams = params;
+  }
+
+  bindGlobalActions() {
+    this.app = document.getElementById("app");
+    this.app.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-action]");
+      if (!trigger) return;
+      const { action, view, bookId, genre, mode } = trigger.dataset;
+      switch (action) {
+        case "navigate":
+          this.navigate(view);
+          break;
+        case "openBook":
+          this.navigate("library", {
+            bookId: Number(bookId),
+            returnTo: this.currentView,
+          });
+          break;
+        case "toggleGenre":
+          this.toggleGenre(genre);
+          break;
+        case "setMode":
+          this.setSearchMode(mode);
+          break;
+        case "toggleCollection":
+          this.toggleCollection(Number(bookId));
+          break;
+        case "toggleGenres":
+          this.showAllGenres = !this.showAllGenres;
+          this.navigate("home");
+          break;
+        case "goCatalog":
+          this.navigate("home");
+          break;
+        case "back":
+          this.navigate(this.currentParams.returnTo ?? "home");
+          break;
+      }
+    });
+  }
+
+  showSplash() {
     this.splashView.render();
-    // Después de 3 segundos, solicitar el inicio de sesión
-    setTimeout(() => {
-      this.showLogin();
-    }, 3000);
   }
 
   loadBooks() {
@@ -146,9 +222,8 @@ export default class AppController {
   }
 
   showHome() {
-    // Evitar acceder al inicio sin haber iniciado sesión
     if (!this.isAuthenticated) {
-      this.showLogin();
+      this.navigate("login");
       return;
     }
     this.homeView.render(
@@ -159,33 +234,6 @@ export default class AppController {
       this.collectionIds,
       this.settings.behavior.order,
     );
-
-    document.querySelectorAll(".genre-button").forEach((button) => {
-      button.addEventListener("click", () => {
-        const genre = button.dataset.genre;
-        if (genre === "Todos") {
-          this.selectedGenres = [];
-        } else {
-          this.selectedGenres = this.selectedGenres.includes(genre)
-            ? this.selectedGenres.filter((item) => item !== genre)
-            : [...this.selectedGenres, genre];
-        }
-        this.showHome();
-      });
-    });
-
-    document.querySelectorAll(".mode-button").forEach((button) => {
-      button.addEventListener("click", () => {
-        this.searchMode = button.dataset.mode === "AND" ? "AND" : "OR";
-        this.showHome();
-      });
-    });
-
-    document.getElementById("toggle-genres")?.addEventListener("click", () => {
-      this.showAllGenres = !this.showAllGenres;
-      this.showHome();
-    });
-
     document
       .getElementById("search-book")
       ?.addEventListener("input", (event) => {
@@ -198,29 +246,6 @@ export default class AppController {
             : "none";
         });
       });
-
-    document.querySelectorAll(".book-button").forEach((button) => {
-      button.addEventListener("click", () =>
-        this.showLibrary(Number(button.dataset.bookId), "home"),
-      );
-    });
-
-    document
-      .getElementById("home-nav")
-      ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("collection-nav")
-      ?.addEventListener("click", () => this.showCollection());
-    document
-      .getElementById("add-book")
-      ?.addEventListener("click", () => this.showAddBook());
-    // Abrir el perfil desde el icono de usuario
-    document
-      .getElementById("profile-button")
-      ?.addEventListener("click", () => this.showProfile());
-    document
-      .getElementById("settings-nav")
-      ?.addEventListener("click", () => this.showSettings());
     this.translateCurrentView();
   }
 
@@ -483,10 +508,8 @@ export default class AppController {
   }
 
   applySettings() {
-    document.body.classList.toggle(
-      "theme-dark",
-      this.settings.appearance.theme === "dark",
-    );
+    document.documentElement.dataset.theme =
+      this.settings.appearance.theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.language =
       this.settings.appearance.language;
     document.documentElement.lang = this.settings.appearance.language;
@@ -701,6 +724,53 @@ export default class AppController {
           "Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.",
         );
       });
+  }
+
+  toggleGenre(genre) {
+    if (genre === "Todos") this.selectedGenres = [];
+    else
+      this.selectedGenres = this.selectedGenres.includes(genre)
+        ? this.selectedGenres.filter((g) => g !== genre)
+        : [...this.selectedGenres, genre];
+    this.navigate("home");
+  }
+
+  setSearchMode(mode) {
+    this.searchMode = mode === "AND" ? "AND" : "OR";
+    this.navigate("home");
+  }
+
+  toggleCollection(bookId) {
+    const book = this.books.find((b) => b.id === bookId);
+    if (!book) return;
+    if (this.collectionIds.includes(bookId)) {
+      this.collectionIds = this.collectionIds.filter((id) => id !== bookId);
+      this.notify(
+        "collectionRemoved",
+        "Libro retirado",
+        `«${book.title}» se ha quitado de Mi biblioteca.`,
+      );
+    } else {
+      if (this.collectionIds.length >= 10) {
+        this.notify(
+          "limitReached",
+          "Biblioteca completa",
+          "Has alcanzado el límite de 10 libros. Retira uno para añadir otro.",
+        );
+        return;
+      }
+      this.collectionIds.push(bookId);
+      this.notify(
+        "collectionAdded",
+        "Libro guardado",
+        `«${book.title}» se ha añadido a Mi biblioteca.`,
+      );
+    }
+    this.saveCollectionIds();
+    this.navigate("library", {
+      bookId,
+      returnTo: this.currentParams.returnTo ?? "home",
+    });
   }
 
   translateCurrentView() {

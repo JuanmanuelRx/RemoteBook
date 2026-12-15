@@ -1,3 +1,117 @@
+/* ==========================================================
+   REMOTEBOOK · AJUSTE GLOBAL DE TEMAS Y CONTROLES
+   Añadido para unificar las vistas sin modificar su HTML/JS.
+   El tema oscuro se activa mediante body.theme-dark.
+========================================================== */
+
+/* Colores base para controles y elementos compartidos */
+:root {
+    color-scheme: light;
+    --rb-bg: #f4f7fc;
+    --rb-surface: #ffffff;
+    --rb-surface-soft: #f7faff;
+    --rb-text: #172d4a;
+    --rb-muted: #64748b;
+    --rb-border: #dce5f0;
+    --rb-accent: #0879ed;
+    --rb-accent-soft: #e8f2ff;
+    --rb-accent-text: #15518e;
+    --rb-danger: #b83232;
+    --rb-shadow: 0 4px 14px rgba(16, 44, 83, .06);
+}
+
+body.theme-dark {
+    color-scheme: dark;
+    --rb-bg: #141618;
+    --rb-surface: #202428;
+    --rb-surface-soft: #292e33;
+    --rb-text: #f3f4f6;
+    --rb-muted: #b3bbc4;
+    --rb-border: #3d454d;
+    --rb-accent: #ff922e;
+    --rb-accent-soft: #3b291b;
+    --rb-accent-text: #ffc184;
+    --rb-danger: #ff9a9a;
+    --rb-shadow: 0 4px 16px rgba(0, 0, 0, .22);
+    background: var(--rb-bg);
+    color: var(--rb-text);
+}
+
+/* Tema oscuro: paleta naranja y negro */
+body.theme-dark { background: #111315; color: #f4f1ed; }
+body.theme-dark .home-screen,
+body.theme-dark .collection-screen,
+body.theme-dark .settings-screen,
+body.theme-dark .settings-card,
+body.theme-dark .bottom-navigation { background: #171a1d; color: #f4f1ed; }
+body.theme-dark .home-screen, body.theme-dark .settings-card { border-color: #34383d; }
+body.theme-dark .brand h1, body.theme-dark .settings-brand h1,
+body.theme-dark .settings-intro h2, body.theme-dark .settings-section-heading h2,
+body.theme-dark .setting-copy strong, body.theme-dark .settings-static-row strong { color: #f4f1ed; }
+body.theme-dark .welcome-section { background: #3a2516; color: #fff0e2; }
+body.theme-dark .settings-card { border-color: #34383d; box-shadow: none; }
+body.theme-dark .setting-row, body.theme-dark .settings-static-row { border-color: #34383d; }
+body.theme-dark .settings-subgroup { background: #222629; }
+body.theme-dark .setting-select, body.theme-dark .setting-time-grid input,
+body.theme-dark .search-section input { background: #24292d; color: #f4f1ed; border-color: #555b61; }
+body.theme-dark .nav-item.active, body.theme-dark .settings-shortcut { color: #ff922e; }
+body.theme-dark .nav-item { color: #b7b7b7; }
+body.theme-dark .secondary-setting-button { color: #ffb36c; background: #342518; border-color: #75431e; }
+body.theme-dark .danger-setting-button { color: #ffaaaa; background: #3a2020; border-color: #754040; }
+body.theme-dark .settings-section-heading p, body.theme-dark .settings-intro p,
+body.theme-dark .setting-copy small, body.theme-dark .setting-note,
+body.theme-dark .settings-save-status { color: #b2b7bd; }
+
+/* Escalado tipográfico de la aplicación */
+body { font-size: var(--app-font-size, 17px); }
+body.theme-dark .profile-button { background: #342518; }
+@media (max-width: 650px) {
+    .settings-screen { padding: 16px 13px 100px; }
+    .settings-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .settings-card { padding: 14px; }
+    .setting-row { gap: 10px; }
+    .setting-select { min-width: 135px; font-size: 12px; }
+    .settings-section-heading h2 { font-size: 17px; }
+    .setting-copy strong { font-size: 13px; }
+    .setting-copy small { font-size: 11px; }
+}
+html { zoom: var(--app-font-scale, 1); }
+
+/* El tema seleccionado también se aplica a las vistas secundarias */
+body.theme-dark .library-detail-screen,
+body.theme-dark .add-book-screen,
+body.theme-dark .login-screen,
+body.theme-dark .profile-screen { background: #171a1d; color: #f4f1ed; }
+body.theme-dark .book-detail-top,
+body.theme-dark .book-description-section,
+body.theme-dark .book-data-section,
+body.theme-dark .book-status-section,
+body.theme-dark .add-book-content,
+body.theme-dark .form-section,
+body.theme-dark .profile-user-card,
+body.theme-dark .profile-stat-card,
+body.theme-dark .profile-information,
+body.theme-dark .profile-options { background: #222629; color: #f4f1ed; border-color: #3b4147; }
+body.theme-dark .detail-header,
+body.theme-dark .add-book-header,
+body.theme-dark .profile-header { background: #171a1d; color: #f4f1ed; border-color: #34383d; }
+body.theme-dark .book-data-item,
+body.theme-dark .profile-data-item { border-color: #3b4147; }
+body.theme-dark .book-data-item span,
+body.theme-dark .detail-author,
+body.theme-dark .genre-instruction,
+body.theme-dark .profile-content p { color: #c0c6cc; }
+body.theme-dark .form-group input,
+body.theme-dark .form-group textarea,
+body.theme-dark .login-screen input { background: #24292d; color: #f4f1ed; border-color: #555b61; }
+body.theme-dark .profile-option { background: #24292d; color: #f4f1ed; border-color: #3b4147; }
+body.theme-dark .login-card,
+body.theme-dark .login-container { background: #222629; color: #f4f1ed; border-color: #3b4147; }
+body.theme-dark .login-heading h2,
+body.theme-dark .login-heading p,
+body.theme-dark .login-register,
+body.theme-dark .login-footer { color: #f4f1ed; }
+
 /* =================================
    CONFIGURACIÓN GENERAL
 ================================= */
@@ -1866,121 +1980,6 @@ button {
 }
 .settings-shortcut { color: #0879ed; font-size: 23px; }
 
-/* Tema oscuro: paleta naranja y negro */
-body.theme-dark { background: #111315; color: #f4f1ed; }
-body.theme-dark .home-screen,
-body.theme-dark .collection-screen,
-body.theme-dark .settings-screen,
-body.theme-dark .settings-card,
-body.theme-dark .bottom-navigation { background: #171a1d; color: #f4f1ed; }
-body.theme-dark .home-screen, body.theme-dark .settings-card { border-color: #34383d; }
-body.theme-dark .brand h1, body.theme-dark .settings-brand h1,
-body.theme-dark .settings-intro h2, body.theme-dark .settings-section-heading h2,
-body.theme-dark .setting-copy strong, body.theme-dark .settings-static-row strong { color: #f4f1ed; }
-body.theme-dark .welcome-section { background: #3a2516; color: #fff0e2; }
-body.theme-dark .settings-card { border-color: #34383d; box-shadow: none; }
-body.theme-dark .setting-row, body.theme-dark .settings-static-row { border-color: #34383d; }
-body.theme-dark .settings-subgroup { background: #222629; }
-body.theme-dark .setting-select, body.theme-dark .setting-time-grid input,
-body.theme-dark .search-section input { background: #24292d; color: #f4f1ed; border-color: #555b61; }
-body.theme-dark .nav-item.active, body.theme-dark .settings-shortcut { color: #ff922e; }
-body.theme-dark .nav-item { color: #b7b7b7; }
-body.theme-dark .secondary-setting-button { color: #ffb36c; background: #342518; border-color: #75431e; }
-body.theme-dark .danger-setting-button { color: #ffaaaa; background: #3a2020; border-color: #754040; }
-body.theme-dark .settings-section-heading p, body.theme-dark .settings-intro p,
-body.theme-dark .setting-copy small, body.theme-dark .setting-note,
-body.theme-dark .settings-save-status { color: #b2b7bd; }
-
-/* Escalado tipográfico de la aplicación */
-body { font-size: var(--app-font-size, 17px); }
-body.theme-dark .profile-button { background: #342518; }
-@media (max-width: 650px) {
-    .settings-screen { padding: 16px 13px 100px; }
-    .settings-header { align-items: flex-start; flex-direction: column; gap: 12px; }
-    .settings-card { padding: 14px; }
-    .setting-row { gap: 10px; }
-    .setting-select { min-width: 135px; font-size: 12px; }
-    .settings-section-heading h2 { font-size: 17px; }
-    .setting-copy strong { font-size: 13px; }
-    .setting-copy small { font-size: 11px; }
-}
-html { zoom: var(--app-font-scale, 1); }
-
-/* El tema seleccionado también se aplica a las vistas secundarias */
-body.theme-dark .library-detail-screen,
-body.theme-dark .add-book-screen,
-body.theme-dark .login-screen,
-body.theme-dark .profile-screen { background: #171a1d; color: #f4f1ed; }
-body.theme-dark .book-detail-top,
-body.theme-dark .book-description-section,
-body.theme-dark .book-data-section,
-body.theme-dark .book-status-section,
-body.theme-dark .add-book-content,
-body.theme-dark .form-section,
-body.theme-dark .profile-user-card,
-body.theme-dark .profile-stat-card,
-body.theme-dark .profile-information,
-body.theme-dark .profile-options { background: #222629; color: #f4f1ed; border-color: #3b4147; }
-body.theme-dark .detail-header,
-body.theme-dark .add-book-header,
-body.theme-dark .profile-header { background: #171a1d; color: #f4f1ed; border-color: #34383d; }
-body.theme-dark .book-data-item,
-body.theme-dark .profile-data-item { border-color: #3b4147; }
-body.theme-dark .book-data-item span,
-body.theme-dark .detail-author,
-body.theme-dark .genre-instruction,
-body.theme-dark .profile-content p { color: #c0c6cc; }
-body.theme-dark .form-group input,
-body.theme-dark .form-group textarea,
-body.theme-dark .login-screen input { background: #24292d; color: #f4f1ed; border-color: #555b61; }
-body.theme-dark .profile-option { background: #24292d; color: #f4f1ed; border-color: #3b4147; }
-body.theme-dark .login-card,
-body.theme-dark .login-container { background: #222629; color: #f4f1ed; border-color: #3b4147; }
-body.theme-dark .login-heading h2,
-body.theme-dark .login-heading p,
-body.theme-dark .login-register,
-body.theme-dark .login-footer { color: #f4f1ed; }
-
-
-
-/* ==========================================================
-   REMOTEBOOK · AJUSTE GLOBAL DE TEMAS Y CONTROLES
-   Añadido para unificar las vistas sin modificar su HTML/JS.
-   El tema oscuro se activa mediante body.theme-dark.
-========================================================== */
-
-/* Colores base para controles y elementos compartidos */
-:root {
-    color-scheme: light;
-    --rb-bg: #f4f7fc;
-    --rb-surface: #ffffff;
-    --rb-surface-soft: #f7faff;
-    --rb-text: #172d4a;
-    --rb-muted: #64748b;
-    --rb-border: #dce5f0;
-    --rb-accent: #0879ed;
-    --rb-accent-soft: #e8f2ff;
-    --rb-accent-text: #15518e;
-    --rb-danger: #b83232;
-    --rb-shadow: 0 4px 14px rgba(16, 44, 83, .06);
-}
-
-body.theme-dark {
-    color-scheme: dark;
-    --rb-bg: #141618;
-    --rb-surface: #202428;
-    --rb-surface-soft: #292e33;
-    --rb-text: #f3f4f6;
-    --rb-muted: #b3bbc4;
-    --rb-border: #3d454d;
-    --rb-accent: #ff922e;
-    --rb-accent-soft: #3b291b;
-    --rb-accent-text: #ffc184;
-    --rb-danger: #ff9a9a;
-    --rb-shadow: 0 4px 16px rgba(0, 0, 0, .22);
-    background: var(--rb-bg);
-    color: var(--rb-text);
-}
 
 /* Controles: evita que botones/selectores nativos conserven colores claros */
 button, input, select, textarea {
