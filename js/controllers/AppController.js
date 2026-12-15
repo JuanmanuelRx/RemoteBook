@@ -570,16 +570,6 @@ export default class AppController {
     document
       .getElementById("settings-back")
       ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("home-nav")
-      ?.addEventListener("click", () => this.showHome());
-    document
-      .getElementById("collection-nav")
-      ?.addEventListener("click", () => this.showCollection());
-    document
-      .getElementById("add-book")
-      ?.addEventListener("click", () => this.showAddBook());
-
     const simpleBindings = {
       "setting-theme": ["appearance", "theme"],
       "setting-font": ["appearance", "fontSize"],
