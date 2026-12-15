@@ -128,38 +128,59 @@ export default class AppController {
 
   bindGlobalActions() {
     this.app = document.getElementById("app");
+    // Delegación de eventos para todas las vistas.
     this.app.addEventListener("click", (event) => {
-      const trigger = event.target.closest("[data-action]");
-      if (!trigger) return;
-      const { action, view, bookId, genre, mode } = trigger.dataset;
-      switch (action) {
-        case "navigate":
-          this.navigate(view);
+      const button = event.target.closest("button");
+      if (!button || !this.app.contains(button)) return;
+      // Selección de géneros.
+      if (button.classList.contains("genre-button")) {
+        this.toggleGenre(button.dataset.genre);
+        return;
+      }
+      // Tipo de coincidencia: generalizado o específico.
+      if (button.classList.contains("mode-button")) {
+        this.setSearchMode(button.dataset.mode);
+        return;
+      }
+      // Abrir la ficha de un libro.
+      if (button.classList.contains("book-button")) {
+        const returnTo = button.closest(".collection-screen")
+          ? "collection"
+          : "home";
+
+        this.navigate("library", {
+          bookId: Number(button.dataset.bookId),
+          returnTo,
+        });
+        return;
+      }
+      // Navegación principal.
+      switch (button.id) {
+        case "profile-button":
+          this.navigate("profile");
           break;
-        case "openBook":
-          this.navigate("library", {
-            bookId: Number(bookId),
-            returnTo: this.currentView,
-          });
-          break;
-        case "toggleGenre":
-          this.toggleGenre(genre);
-          break;
-        case "setMode":
-          this.setSearchMode(mode);
-          break;
-        case "toggleCollection":
-          this.toggleCollection(Number(bookId));
-          break;
-        case "toggleGenres":
+
+        case "toggle-genres":
           this.showAllGenres = !this.showAllGenres;
           this.navigate("home");
           break;
-        case "goCatalog":
+
+        case "home-nav":
+        case "go-catalog":
           this.navigate("home");
           break;
-        case "back":
-          this.navigate(this.currentParams.returnTo ?? "home");
+
+        case "collection-nav":
+          this.navigate("collection");
+          break;
+
+        case "add-book":
+          this.navigate("addBook");
+          break;
+
+        case "settings-nav":
+        case "settings-button":
+          this.navigate("settings");
           break;
       }
     });
@@ -508,14 +529,15 @@ export default class AppController {
   }
 
   applySettings() {
-    document.documentElement.dataset.theme =
-      this.settings.appearance.theme === "dark" ? "dark" : "light";
-    document.documentElement.dataset.language =
-      this.settings.appearance.language;
+    const isDark = this.settings.appearance.theme === "dark";
+    // Activar la clase que utiliza styles.css.
+    document.body.classList.toggle("theme-dark", isDark);
+    document.body.classList.toggle("theme-light", !isDark);
+    // Mantener también el atributo data-theme.
+    document.documentElement.dataset.theme = this.settings.appearance.theme === isDark  ? "dark" : "light";
+    document.documentElement.dataset.language = this.settings.appearance.language;
     document.documentElement.lang = this.settings.appearance.language;
-    const themeColor =
-      document.querySelector('meta[name="theme-color"]') ||
-      document.createElement("meta");
+    const themeColor = document.querySelector('meta[name="theme-color"]') || document.createElement("meta");
     themeColor.name = "theme-color";
     themeColor.content =
       this.settings.appearance.theme === "dark" ? "#171a1d" : "#0879ed";
