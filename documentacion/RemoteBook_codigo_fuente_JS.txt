@@ -1,0 +1,2114 @@
+REMOTEBOOK — CÓDIGO FUENTE JAVASCRIPT
+Repositorio: https://github.com/JuanmanuelRx/RemoteBook
+Rama consultada: main
+
+ESTRUCTURA DE ARCHIVOS JAVASCRIPT INCLUIDOS
+ - js/main.js
+ - js/controllers/AppController.js
+ - js/data/catalog.js
+ - js/models/AppModel.js
+ - js/utils/Router.js
+ - js/views/AddBookView.js
+ - js/views/BookDetailView.js
+ - js/views/CollectionView.js
+ - js/views/HomeView.js
+ - js/views/LibraryView.js
+ - js/views/LoginView.js
+ - js/views/ProfileView.js
+ - js/views/SettingsView.js
+ - js/views/SplashView.js
+
+NOTA: Este documento transcribe el contenido de los archivos JavaScript recuperados del repositorio. No incluye HTML, CSS, imágenes ni otros recursos.
+
+==============================================================================
+
+
+
+##############################################################################
+ARCHIVO: js/main.js
+##############################################################################
+
+import AppController from "./controllers/AppController.js";
+// Crear la aplicación
+const app = new AppController();
+// Iniciar RemoteBook
+app.start();
+
+
+
+##############################################################################
+ARCHIVO: js/controllers/AppController.js
+##############################################################################
+
+import SplashView from "../views/SplashView.js";
+import HomeView from "../views/HomeView.js";
+import LibraryView from "../views/LibraryView.js";
+import CollectionView from "../views/CollectionView.js";
+import AddBookView from "../views/AddBookView.js";
+import LoginView from "../views/LoginView.js";
+import ProfileView from "../views/ProfileView.js";
+import SettingsView from "../views/SettingsView.js";
+import { initialBooks } from "../data/catalog.js";
+
+const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
+const BOOKS_STORAGE_KEY = "remotebook-books";
+const SETTINGS_STORAGE_KEY = "remotebook-settings";
+const HISTORY_STORAGE_KEY = "remotebook-history";
+
+// Usuario local de demostración
+const LOCAL_USER = {
+  name: "Usuario RemoteBook",
+  email: "user123@gmail.com",
+  password: "remotebook1",
+};
+
+const DEFAULT_SETTINGS = {
+  appearance: { theme: "light", fontSize: "medium", language: "es" },
+  notifications: {
+    enabled: true,
+    events: {
+      bookAdded: true,
+      collectionAdded: true,
+      collectionRemoved: true,
+      bookOpened: false,
+      limitReached: true,
+    },
+    sound: false,
+    soundFile: "assets/audio/myMind_acusticGuitar.mp3",
+    vibration: false,
+    dnd: { enabled: false, start: "22:00", end: "08:00" },
+  },
+  privacy: {
+    camera: false,
+    imageUpload: true,
+    history: true,
+    analytics: false,
+  },
+  performance: {
+    network: "any",
+    backgroundDownload: false,
+    autoDownload: false,
+    quality: "normal",
+    cache: "standard",
+  },
+  behavior: {
+    autoplay: false,
+    order: "title-asc",
+    units: "metric",
+    preview: true,
+  },
+};
+
+export default class AppController {
+  constructor() {
+    this.splashView = new SplashView();
+    this.homeView = new HomeView();
+    this.libraryView = new LibraryView();
+    this.collectionView = new CollectionView();
+    this.addBookView = new AddBookView();
+    this.loginView = new LoginView();
+    this.profileView = new ProfileView();
+    this.settingsView = new SettingsView();
+
+    this.user = {
+      name: LOCAL_USER.name,
+      email: LOCAL_USER.email,
+    };
+    // Estado de autenticación
+    this.isAuthenticated = false;
+
+    this.selectedGenres = [];
+    this.showAllGenres = false;
+    this.searchMode = "OR";
+    this.books = this.loadBooks();
+    this.collectionIds = this.loadCollectionIds();
+    this.settings = this.loadSettings();
+    this.applySettings();
+  }
+
+  start() {
+    // Mostrar la pantalla de bienvenida
+    this.splashView.render();
+    // Después de 3 segundos, solicitar el inicio de sesión
+    setTimeout(() => {
+      this.showLogin();
+    }, 3000);
+  }
+
+  loadBooks() {
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem(BOOKS_STORAGE_KEY) || "null",
+      );
+      if (Array.isArray(stored)) return stored;
+    } catch (error) {
+      console.warn("No se pudo recuperar el catálogo guardado:", error);
+    }
+    return [...initialBooks];
+  }
+
+  saveBooks() {
+    try {
+      localStorage.setItem(BOOKS_STORAGE_KEY, JSON.stringify(this.books));
+    } catch (error) {
+      console.warn("No se pudo guardar el catálogo:", error);
+    }
+  }
+
+  loadCollectionIds() {
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem(COLLECTION_STORAGE_KEY) || "[]",
+      );
+      if (!Array.isArray(stored)) return [];
+      return [...new Set(stored.map(Number))]
+        .filter((id) => this.books.some((book) => book.id === id))
+        .slice(0, 10);
+    } catch (error) {
+      console.warn("No se pudo recuperar la colección guardada:", error);
+      return [];
+    }
+  }
+
+  saveCollectionIds() {
+    try {
+      localStorage.setItem(
+        COLLECTION_STORAGE_KEY,
+        JSON.stringify(this.collectionIds),
+      );
+    } catch (error) {
+      console.warn("No se pudo guardar la colección:", error);
+    }
+  }
+
+  getCollectionBooks() {
+    return this.collectionIds
+      .map((id) => this.books.find((book) => book.id === id))
+      .filter(Boolean);
+  }
+
+  showHome() {
+    // Evitar acceder al inicio sin haber iniciado sesión
+    if (!this.isAuthenticated) {
+      this.showLogin();
+      return;
+    }
+    this.homeView.render(
+      this.books,
+      this.selectedGenres,
+      this.showAllGenres,
+      this.searchMode,
+      this.collectionIds,
+      this.settings.behavior.order,
+    );
+
+    document.querySelectorAll(".genre-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const genre = button.dataset.genre;
+        if (genre === "Todos") {
+          this.selectedGenres = [];
+        } else {
+          this.selectedGenres = this.selectedGenres.includes(genre)
+            ? this.selectedGenres.filter((item) => item !== genre)
+            : [...this.selectedGenres, genre];
+        }
+        this.showHome();
+      });
+    });
+
+    document.querySelectorAll(".mode-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.searchMode = button.dataset.mode === "AND" ? "AND" : "OR";
+        this.showHome();
+      });
+    });
+
+    document.getElementById("toggle-genres")?.addEventListener("click", () => {
+      this.showAllGenres = !this.showAllGenres;
+      this.showHome();
+    });
+
+    document
+      .getElementById("search-book")
+      ?.addEventListener("input", (event) => {
+        const search = event.target.value.toLocaleLowerCase("es").trim();
+        document.querySelectorAll(".ranking-item").forEach((item) => {
+          item.style.display = item.textContent
+            .toLocaleLowerCase("es")
+            .includes(search)
+            ? ""
+            : "none";
+        });
+      });
+
+    document.querySelectorAll(".book-button").forEach((button) => {
+      button.addEventListener("click", () =>
+        this.showLibrary(Number(button.dataset.bookId), "home"),
+      );
+    });
+
+    document
+      .getElementById("home-nav")
+      ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("collection-nav")
+      ?.addEventListener("click", () => this.showCollection());
+    document
+      .getElementById("add-book")
+      ?.addEventListener("click", () => this.showAddBook());
+    // Abrir el perfil desde el icono de usuario
+    document
+      .getElementById("profile-button")
+      ?.addEventListener("click", () => this.showProfile());
+    document
+      .getElementById("settings-nav")
+      ?.addEventListener("click", () => this.showSettings());
+    this.translateCurrentView();
+  }
+
+  showCollection() {
+    this.collectionView.render(
+      this.getCollectionBooks(),
+      this.settings.behavior.order,
+    );
+    document
+      .getElementById("home-nav")
+      ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("collection-nav")
+      ?.addEventListener("click", () => this.showCollection());
+    document
+      .getElementById("go-catalog")
+      ?.addEventListener("click", () => this.showHome());
+    document.querySelectorAll(".book-button").forEach((button) => {
+      button.addEventListener("click", () =>
+        this.showLibrary(Number(button.dataset.bookId), "collection"),
+      );
+    });
+    document
+      .getElementById("add-book")
+      ?.addEventListener("click", () => this.showAddBook());
+    document
+      .getElementById("settings-button")
+      ?.addEventListener("click", () => this.showSettings());
+    document
+      .getElementById("settings-nav")
+      ?.addEventListener("click", () => this.showSettings());
+    this.translateCurrentView();
+  }
+
+  showLibrary(bookId, returnTo = "home") {
+    const selectedBook = this.books.find((book) => book.id === bookId);
+    if (!selectedBook) {
+      console.error(`No se ha encontrado el contenido con id ${bookId}.`);
+      return;
+    }
+
+    const isInCollection = this.collectionIds.includes(bookId);
+    this.libraryView.render(
+      selectedBook,
+      isInCollection,
+      this.collectionIds.length,
+    );
+    this.translateCurrentView();
+    this.recordBookVisit(bookId);
+    this.notify(
+      "bookOpened",
+      "Ficha del libro",
+      `Has abierto «${selectedBook.title}».`,
+    );
+
+    const returnView = () =>
+      returnTo === "collection" ? this.showCollection() : this.showHome();
+    document.getElementById("back-home")?.addEventListener("click", returnView);
+    document
+      .getElementById("back-home-footer")
+      ?.addEventListener("click", returnView);
+
+    document.querySelectorAll(".genre-link").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedGenres = [button.dataset.genre];
+        this.searchMode = "OR";
+        this.showAllGenres = true;
+        this.showHome();
+      });
+    });
+
+    document
+      .getElementById("toggle-collection")
+      ?.addEventListener("click", () => {
+        if (this.collectionIds.includes(bookId)) {
+          this.collectionIds = this.collectionIds.filter((id) => id !== bookId);
+          this.notify(
+            "collectionRemoved",
+            "Libro retirado",
+            `«${selectedBook.title}» se ha quitado de Mi biblioteca.`,
+          );
+        } else {
+          if (this.collectionIds.length >= 10) {
+            this.notify(
+              "limitReached",
+              "Biblioteca completa",
+              "Has alcanzado el límite de 10 libros. Retira uno para añadir otro.",
+            );
+            return;
+          }
+          this.collectionIds.push(bookId);
+          this.notify(
+            "collectionAdded",
+            "Libro guardado",
+            `«${selectedBook.title}» se ha añadido a Mi biblioteca.`,
+          );
+        }
+        this.saveCollectionIds();
+        this.showLibrary(bookId, returnTo);
+      });
+  }
+
+  showAddBook() {
+    this.addBookView.render();
+    this.translateCurrentView();
+    document
+      .getElementById("back-home")
+      ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("cancel-add-book")
+      ?.addEventListener("click", () => this.showHome());
+
+    document
+      .getElementById("add-book-form")
+      ?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const newBook = {
+          id: Date.now(),
+          title: document.getElementById("book-title").value.trim(),
+          author: document.getElementById("book-author").value.trim(),
+          description: document.getElementById("book-description").value.trim(),
+          image:
+            document.getElementById("book-image").value.trim() ||
+            "assets/images/remotebook-icono.png",
+          publisher:
+            document.getElementById("book-publisher").value.trim() ||
+            "No especificado",
+          publicationDate:
+            document.getElementById("book-date").value || "No especificada",
+          genres: Array.from(
+            document.querySelectorAll('input[name="book-genres"]:checked'),
+          ).map((input) => input.value),
+          pages:
+            document.getElementById("book-pages").value || "No especificado",
+          language:
+            document.getElementById("book-language").value.trim() ||
+            "No especificado",
+          isbn:
+            document.getElementById("book-isbn").value.trim() ||
+            "No especificado",
+          status: "En el catálogo",
+          format: "Físico",
+        };
+
+        this.books.push(newBook);
+        this.notify(
+          "bookAdded",
+          "Libro añadido correctamente",
+          `«${newBook.title}» ya está disponible en el catálogo.`,
+        );
+        this.books.sort((a, b) =>
+          a.title.localeCompare(b.title, "es", { sensitivity: "base" }),
+        );
+        this.saveBooks();
+        // Al crear un libro se añade a la colección si todavía hay espacio.
+        if (this.collectionIds.length < 10) {
+          this.collectionIds.push(newBook.id);
+          this.saveCollectionIds();
+        }
+        this.selectedGenres = [];
+        this.showHome();
+      });
+  }
+
+  showLogin() {
+    this.loginView.render();
+    const loginForm = document.getElementById("login-form");
+    const loginMessage = document.getElementById("login-message");
+    loginForm?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = document
+        .getElementById("login-email")
+        .value.trim()
+        .toLowerCase();
+      const password = document.getElementById("login-password").value;
+      // Comprobar que los datos coinciden con el usuario local
+      if (email !== LOCAL_USER.email || password !== LOCAL_USER.password) {
+        loginMessage.textContent =
+          "El correo electrónico o la contraseña no son correctos.";
+        loginMessage.style.color = "#dc3545";
+        return;
+      }
+      // Inicio de sesión correcto
+      this.user = {
+        name: LOCAL_USER.name,
+        email: LOCAL_USER.email,
+      };
+      this.isAuthenticated = true;
+      // Entrar en la aplicación
+      this.showHome();
+    });
+  }
+
+  showProfile() {
+    if (!this.isAuthenticated) {
+      this.showLogin();
+      return;
+    }
+    // Mostrar información del usuario
+    this.profileView.render(this.user, this.collectionIds.length);
+    this.translateCurrentView();
+    // Volver al catálogo
+    document.getElementById("back-home")?.addEventListener("click", () => {
+      this.showHome();
+    });
+    // Acceder a Mi biblioteca
+    document
+      .getElementById("profile-library")
+      ?.addEventListener("click", () => {
+        this.showCollection();
+      });
+    // Acceder a Configuración
+    document
+      .getElementById("profile-settings")
+      ?.addEventListener("click", () => {
+        this.showSettings();
+      });
+    // Cerrar sesión
+    document.getElementById("logout-button")?.addEventListener("click", () => {
+      this.isAuthenticated = false;
+      this.showLogin();
+    });
+  }
+
+  loadSettings() {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(SETTINGS_STORAGE_KEY) || "null",
+      );
+      if (!saved) return structuredClone(DEFAULT_SETTINGS);
+      return {
+        ...structuredClone(DEFAULT_SETTINGS),
+        ...saved,
+        appearance: { ...DEFAULT_SETTINGS.appearance, ...saved.appearance },
+        notifications: {
+          ...DEFAULT_SETTINGS.notifications,
+          ...saved.notifications,
+          events: {
+            ...DEFAULT_SETTINGS.notifications.events,
+            ...saved.notifications?.events,
+          },
+          dnd: {
+            ...DEFAULT_SETTINGS.notifications.dnd,
+            ...saved.notifications?.dnd,
+          },
+        },
+        privacy: { ...DEFAULT_SETTINGS.privacy, ...saved.privacy },
+        performance: { ...DEFAULT_SETTINGS.performance, ...saved.performance },
+        behavior: { ...DEFAULT_SETTINGS.behavior, ...saved.behavior },
+      };
+    } catch (error) {
+      console.warn("No se pudo recuperar la configuración:", error);
+      return structuredClone(DEFAULT_SETTINGS);
+    }
+  }
+
+  saveSettings() {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    this.applySettings();
+  }
+
+  applySettings() {
+    document.body.classList.toggle(
+      "theme-dark",
+      this.settings.appearance.theme === "dark",
+    );
+    document.documentElement.dataset.language =
+      this.settings.appearance.language;
+    document.documentElement.lang = this.settings.appearance.language;
+    const themeColor =
+      document.querySelector('meta[name="theme-color"]') ||
+      document.createElement("meta");
+    themeColor.name = "theme-color";
+    themeColor.content =
+      this.settings.appearance.theme === "dark" ? "#171a1d" : "#0879ed";
+    if (!themeColor.parentNode) document.head.appendChild(themeColor);
+    const fontSizes = { small: "13px", medium: "17px", large: "22px" };
+    document.documentElement.style.setProperty(
+      "--app-font-size",
+      fontSizes[this.settings.appearance.fontSize] || "17px",
+    );
+    document.documentElement.style.setProperty(
+      "--app-font-scale",
+      this.settings.appearance.fontSize === "small"
+        ? "0.92"
+        : this.settings.appearance.fontSize === "large"
+          ? "1.12"
+          : "1",
+    );
+    this.translateCurrentView();
+  }
+
+  showSettings() {
+    const notificationStatus =
+      "Notification" in window ? Notification.permission : "no compatible";
+    const contactsAvailable = Boolean(navigator.contacts?.select);
+    this.settingsView.render(this.settings, {
+      notification: notificationStatus,
+      contacts: contactsAvailable,
+    });
+    this.translateCurrentView();
+    document
+      .getElementById("settings-back")
+      ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("home-nav")
+      ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("collection-nav")
+      ?.addEventListener("click", () => this.showCollection());
+    document
+      .getElementById("add-book")
+      ?.addEventListener("click", () => this.showAddBook());
+
+    const simpleBindings = {
+      "setting-theme": ["appearance", "theme"],
+      "setting-font": ["appearance", "fontSize"],
+      "setting-language": ["appearance", "language"],
+      "setting-notifications": ["notifications", "enabled"],
+      "setting-sound": ["notifications", "sound"],
+      "setting-sound-file": ["notifications", "soundFile"],
+      "setting-vibration": ["notifications", "vibration"],
+      "setting-dnd": ["notifications", "dnd", "enabled"],
+      "setting-dnd-start": ["notifications", "dnd", "start"],
+      "setting-dnd-end": ["notifications", "dnd", "end"],
+      "setting-camera": ["privacy", "camera"],
+      "setting-image-upload": ["privacy", "imageUpload"],
+      "setting-history": ["privacy", "history"],
+      "setting-analytics": ["privacy", "analytics"],
+      "setting-network": ["performance", "network"],
+      "setting-background-download": ["performance", "backgroundDownload"],
+      "setting-auto-download": ["performance", "autoDownload"],
+      "setting-quality": ["performance", "quality"],
+      "setting-cache": ["performance", "cache"],
+      "setting-autoplay": ["behavior", "autoplay"],
+      "setting-order": ["behavior", "order"],
+      "setting-units": ["behavior", "units"],
+      "setting-preview": ["behavior", "preview"],
+    };
+    Object.entries(simpleBindings).forEach(([id, path]) => {
+      const control = document.getElementById(id);
+      control?.addEventListener("change", () => {
+        let target = this.settings;
+        path.slice(0, -1).forEach((key) => (target = target[key]));
+        target[path[path.length - 1]] =
+          control.type === "checkbox" ? control.checked : control.value;
+        this.saveSettings();
+        if (id === "setting-language") {
+          this.showSettings();
+          return;
+        }
+        const status = document.getElementById("settings-save-status");
+        if (status)
+          status.textContent = "Configuración guardada en este dispositivo.";
+      });
+    });
+    Object.entries(this.settings.notifications.events).forEach(
+      ([key, value]) => {
+        const control = document.getElementById(
+          `alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+        );
+        if (!control) return;
+        control.addEventListener("change", () => {
+          this.settings.notifications.events[key] = control.checked;
+          this.saveSettings();
+        });
+      },
+    );
+
+    document.getElementById("preview-sound")?.addEventListener("click", () => {
+      const audio = new Audio(this.settings.notifications.soundFile);
+      audio.volume = 0.45;
+      audio
+        .play()
+        .catch(() =>
+          this.showToast("El navegador ha bloqueado la reproducción de audio."),
+        );
+    });
+    document
+      .getElementById("request-notifications")
+      ?.addEventListener("click", async () => {
+        if (!("Notification" in window))
+          return this.showToast("Este navegador no admite notificaciones.");
+        const permission = await Notification.requestPermission();
+        const status = document.getElementById(
+          "notification-permission-status",
+        );
+        if (status) status.textContent = `Permiso del navegador: ${permission}`;
+        this.showToast(
+          permission === "granted"
+            ? "Notificaciones permitidas."
+            : "No se ha concedido el permiso.",
+        );
+      });
+    document
+      .getElementById("test-camera")
+      ?.addEventListener("click", async () => {
+        const status = document.getElementById("privacy-permission-status");
+        if (!this.settings.privacy.camera) {
+          if (status)
+            status.textContent =
+              "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
+          return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          if (status)
+            status.textContent =
+              "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          stream.getTracks().forEach((track) => track.stop());
+          if (status)
+            status.textContent =
+              "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
+        } catch (error) {
+          if (status)
+            status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
+        }
+      });
+    document.getElementById("test-location")?.addEventListener("click", () => {
+      const status = document.getElementById("privacy-permission-status");
+      if (!navigator.geolocation) {
+        if (status)
+          status.textContent = "Este navegador no admite geolocalización.";
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        () => {
+          if (status)
+            status.textContent =
+              "Permiso de ubicación concedido. No se ha guardado tu posición.";
+        },
+        (error) => {
+          if (status)
+            status.textContent = `No se pudo acceder a la ubicación: ${error.message}`;
+        },
+        { enableHighAccuracy: false, timeout: 8000 },
+      );
+    });
+    document
+      .getElementById("share-contact-info")
+      ?.addEventListener("click", async () => {
+        try {
+          const contacts = await navigator.contacts.select(["name", "email"], {
+            multiple: false,
+          });
+          this.showToast(
+            contacts.length
+              ? "Contacto seleccionado. Todavía no se ha compartido ningún dato."
+              : "No se seleccionó ningún contacto.",
+          );
+        } catch {
+          this.showToast("No se pudo abrir el selector de contactos.");
+        }
+      });
+    document.getElementById("clear-history")?.addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_STORAGE_KEY);
+      this.showToast("Historial de consultas borrado.");
+    });
+    document
+      .getElementById("clear-cache")
+      ?.addEventListener("click", async () => {
+        if (!("caches" in window))
+          return this.showToast(
+            "La caché no está disponible en este navegador.",
+          );
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((key) => key.startsWith("remotebook-"))
+            .map((key) => caches.delete(key)),
+        );
+        this.showToast(
+          "Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.",
+        );
+      });
+  }
+
+  translateCurrentView() {
+    if (this.settings?.appearance?.language !== "en") return;
+    const dictionary = {
+      Configuración: "Settings",
+      Inicio: "Home",
+      "Mi biblioteca": "My library",
+      Añadir: "Add",
+      "Explorar catálogo": "Explore catalog",
+      "Explorar por género": "Browse by genre",
+      "Selecciona uno o varios géneros": "Select one or more genres",
+      "Coincidencia:": "Match:",
+      "OR · Cualquiera": "OR · Any",
+      "AND · Todos": "AND · All",
+      "Libros disponibles": "Available books",
+      resultados: "results",
+      "Ver todo ↓": "See all ↓",
+      "Ver menos ↑": "See less ↑",
+      "Ver información →": "View details →",
+      "Mi biblioteca personal": "My personal library",
+      "Tu colección de libros. Puedes guardar hasta 10 títulos.":
+        "Your book collection. You can save up to 10 titles.",
+      "Mi colección": "My collection",
+      "Añadir un libro": "Add a book",
+      "Guardar libro": "Save book",
+      Cancelar: "Cancel",
+      "← Volver": "← Back",
+      "← Volver al catálogo": "← Back to catalog",
+      Sinopsis: "Synopsis",
+      "Información general": "General information",
+      Estado: "Status",
+      Editorial: "Publisher",
+      "Fecha de publicación": "Publication date",
+      "Número de páginas": "Number of pages",
+      Idioma: "Language",
+      "Géneros literarios": "Genres",
+      Descripción: "Description",
+      "Apariencia y diseño": "Appearance & design",
+      "Personaliza cómo se muestra la aplicación.":
+        "Customize how the app looks.",
+      Tema: "Theme",
+      "Claro · Azul y blanco": "Light · Blue and white",
+      "Oscuro · Naranja y negro": "Dark · Orange and black",
+      "Tamaño de fuente": "Font size",
+      "Pequeño · 10–16 px": "Small · 10–16 px",
+      "Mediano · 14–20 px": "Medium · 14–20 px",
+      "Grande · 18–26 px": "Large · 18–26 px",
+      Notificaciones: "Notifications",
+      "Elige cuándo y cómo quieres recibir avisos.":
+        "Choose when and how you receive alerts.",
+      "Activar alertas": "Enable alerts",
+      "Tipos de alertas": "Alert types",
+      "Libro añadido correctamente": "Book added successfully",
+      "Libro guardado en Mi biblioteca": "Book saved to My library",
+      "Libro retirado de Mi biblioteca": "Book removed from My library",
+      "Al abrir la ficha de un libro": "When opening a book detail",
+      "Límite de 10 libros alcanzado": "10-book limit reached",
+      "Sonidos de aviso": "Alert sounds",
+      Sonido: "Sound",
+      "▶ Escuchar sonido": "▶ Preview sound",
+      "Permitir notificaciones": "Allow notifications",
+      Vibración: "Vibration",
+      "Activar horario de silencio": "Enable quiet hours",
+      "Privacidad y permisos": "Privacy & permissions",
+      "Controla los permisos que RemoteBook podrá solicitar cuando utilices una función.":
+        "Control which permissions RemoteBook may request when you use a feature.",
+      "Rendimiento, datos y almacenamiento": "Performance, data & storage",
+      "Comportamiento y funciones": "Behavior & features",
+      "Soporte e información legal": "Support & legal information",
+      "Los cambios se guardan automáticamente en este dispositivo.":
+        "Changes are saved automatically on this device.",
+      Ayuda: "Help",
+      "Canal de soporte pendiente de configurar":
+        "Support channel to be configured",
+      Versión: "Version",
+      "Política de privacidad": "Privacy policy",
+      "Términos y condiciones": "Terms and conditions",
+      "Permitir uso de cámara": "Allow camera access",
+      "Permitir seleccionar imágenes del dispositivo":
+        "Allow selecting images from this device",
+      "Guardar historial de libros consultados": "Save viewed-book history",
+      "Permitir analítica de uso local": "Allow local usage analytics",
+      "Permitir descargas en segundo plano": "Allow background downloads",
+      "Descargar automáticamente libros de Mi biblioteca":
+        "Automatically download books in My library",
+      "Reproducción automática": "Autoplay",
+      "Orden del catálogo": "Catalog order",
+      "Unidades de medida": "Units of measurement",
+      "Mostrar vista previa de contenido": "Show content preview",
+      "Solo Wi-Fi": "Wi-Fi only",
+      "Wi-Fi o datos móviles": "Wi-Fi or mobile data",
+      "Busca libros y añádelos a tu colección personal.":
+        "Find books and add them to your personal collection.",
+      "Tu biblioteca está vacía": "Your library is empty",
+      "Explora el catálogo, abre la ficha de un libro y pulsa «Añadir a mi biblioteca» para guardarlo aquí.":
+        "Explore the catalog, open a book and select “Add to my library” to save it here.",
+      "Pulsa un género para buscar libros relacionados":
+        "Select a genre to find related books",
+      "Añadir a mi biblioteca": "Add to my library",
+      "Quitar de mi biblioteca": "Remove from my library",
+      "Sin género asignado": "No genre assigned",
+      "En mi biblioteca": "In my library",
+      "En el catálogo": "In the catalog",
+      Volver: "Back",
+      "Mi perfil": "My profile",
+      "Personaliza RemoteBook": "Customize RemoteBook",
+      "Busca libros y añádelos a tu colección personal.":
+        "Find books and add them to your personal collection.",
+      "Calidad multimedia": "Media quality",
+      "Gestión de caché": "Cache management",
+      "Limpiar caché de la aplicación": "Clear app cache",
+      "Borrar historial de consultas": "Clear viewing history",
+      "Comprobar permiso de cámara": "Check camera permission",
+      "Comprobar permiso de ubicación": "Check location permission",
+      "Seleccionar contacto": "Select contact",
+    };
+    const root = document.getElementById("app");
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const original = node.nodeValue;
+      const trimmed = original.trim();
+      if (dictionary[trimmed])
+        node.nodeValue = original.replace(trimmed, dictionary[trimmed]);
+    });
+    root.querySelectorAll(".nav-item small").forEach((label) => {
+      const match = label.textContent.match(/^Mi biblioteca \((\d+\/10)\)$/);
+      if (match) label.textContent = `My library (${match[1]})`;
+    });
+    root
+      .querySelectorAll("input[placeholder], textarea[placeholder]")
+      .forEach((input) => {
+        const placeholders = {
+          "Buscar por título o autor...": "Search by title or author...",
+          "Introduce el título": "Enter the title",
+          "Nombre del autor": "Author name",
+          "Describe el contenido...": "Describe the content...",
+        };
+        if (placeholders[input.placeholder])
+          input.placeholder = placeholders[input.placeholder];
+      });
+  }
+
+  recordBookVisit(bookId) {
+    if (!this.settings.privacy.history) return;
+    try {
+      const history = JSON.parse(
+        localStorage.getItem(HISTORY_STORAGE_KEY) || "[]",
+      );
+      history.unshift({ id: bookId, date: new Date().toISOString() });
+      localStorage.setItem(
+        HISTORY_STORAGE_KEY,
+        JSON.stringify(history.slice(0, 100)),
+      );
+    } catch (error) {
+      console.warn("No se pudo guardar el historial:", error);
+    }
+  }
+
+  isDoNotDisturb() {
+    const dnd = this.settings.notifications.dnd;
+    if (!dnd.enabled) return false;
+    const now = new Date();
+    const current = now.getHours() * 60 + now.getMinutes();
+    const [sh, sm] = dnd.start.split(":").map(Number);
+    const [eh, em] = dnd.end.split(":").map(Number);
+    const start = sh * 60 + sm,
+      end = eh * 60 + em;
+    return start === end
+      ? true
+      : start < end
+        ? current >= start && current < end
+        : current >= start || current < end;
+  }
+
+  notify(event, title, message) {
+    const config = this.settings.notifications;
+    if (!config.enabled || !config.events[event] || this.isDoNotDisturb())
+      return;
+    this.showToast(message);
+    if (config.sound) {
+      const audio = new Audio(config.soundFile);
+      audio.volume = 0.35;
+      audio.play().catch(() => {});
+    }
+    if (config.vibration && navigator.vibrate)
+      navigator.vibrate([120, 60, 120]);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(title, {
+          body: message,
+          icon: "assets/images/remotebook-icono.png",
+        });
+      } catch {}
+    }
+  }
+
+  showToast(message) {
+    document.querySelector(".remotebook-toast")?.remove();
+    const toast = document.createElement("div");
+    toast.className = "remotebook-toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    window.setTimeout(() => toast.remove(), 3500);
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/data/catalog.js
+##############################################################################
+
+// Catálogo inicial de RemoteBook.
+// Cada elemento representa un contenido de la colección.
+// Los géneros se guardan en un array para permitir varios por título.
+
+    const catalog = [
+      {
+        id: 1,
+        title: "El hombre nada (The Nothing Man)",
+        image: "assets/images/books/elHombreNada.jpg",
+        description: "Eve Black, la única superviviente de una familia asesinada casi veinte años atrás, escribe unas memorias sobre crímenes reales para exponer y atrapar al culpable. Mientras tanto, Jim Doyle, un guardia de seguridad de supermercado que en realidad es el asesino, lee el libro y descubre con rabia que Eve se acerca peligrosamente a la verdad, por lo que decide detenerla antes de que lo descubra.",
+        author: "Catherine Ryan Howard",
+        publisher: "Roca Editorial",
+        publicationDate: "9 de marzo de 2023",
+        genres: ["Thriller", "Novela negra", "Suspense"],
+        pages: "352 páginas",
+        language: "Español (castellano).",
+        isbn: "978-84-19283-85-6 (edición impresa) / 978-84-19449-61-0 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub)",
+      },
+      {
+        id: 2,
+        title: "La carretera (The Road)",
+        image: "assets/images/books/carreteraCormacMcCarthy.jpg",
+        description: "En un mundo devastado y cubierto de cenizas tras un cataclismo indeterminado, un padre y su hijo pequeño caminan hacia el sur en busca de calor y supervivencia. A lo largo de una carretera desolada, deben enfrentarse al frío extremo, el hambre y a grupos de saqueadores caníbales, aferrándose al amor mutuo como única esperanza moral.",
+        author: "Cormac McCarthy",
+        publisher: "DEBOLSILLO / Literatura Random House",
+        publicationDate: "2 de enero de 2009",
+        genres: ["Novela posapocalíptica", "Distopía", "Drama"],
+        pages: "216 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-8346-868-5 (edición Contemporánea bolsillo) / 978-84-9908-346-9 (edición Bestseller bolsillo) / 978-84-397-4100-8 (edición Literatura Random House)",
+        status: "En el catálogo",
+        format: "Tapa blanda (bolsillo y rústica) / tapa dura (edición especial) / libro electrónico (ePub)",
+      },
+      {
+        id: 3,
+        title: "Ensayo sobre la ceguera (Ensaio sobre a Cegueira)",
+        image: "assets/images/books/ensayoSobreCeguera.jpg",
+        description: "Una repentina e inexplicable epidemia de «ceguera blanca» se propaga por una ciudad entera, llevando a la sociedad y a las instituciones al colapso absoluto. La mujer de un médico, que es la única persona que conserva la vista, oculta su secreto para guiar y proteger a un grupo de supervivientes en medio de la degradación humana.",
+        author: "José Saramago",
+        publisher: "DEBOLSILLO / Alfaguara",
+        publicationDate: "10 de septiembre de 2015",
+        genres: ["Novela distópica", "Ciencia ficción social", "Ficción psicológica"],
+        pages: "400 páginas (edición Alfaguara)",
+        language: "Español (castellano)",
+        isbn: "978-84-9062-872-0 (Debolsillo) / 978-84-204-6067-3 (Alfaguara) / 978-84-663-5097-6 (tapa dura)",
+        status: "En el catálogo",
+        format: "Tapa blanda (bolsillo y rústica con solapas) / tapa dura / libro electrónico (ePub)",
+      },
+      {
+        id: 4,
+        title: "Ensayo sobre el entendimiento humano (An Essay Concerning Human Understanding)",
+        image: "assets/images/books/entendimientoHumano.jpg",
+        description: "Obra fundamental del empirismo moderno en la que John Locke analiza el origen, el alcance y los límites del conocimiento humano. Sostiene que la mente nace como una «tabla rasa» (un papel en blanco) sin ideas innatas, y que todo el conocimiento proviene exclusivamente de la experiencia a través de la sensación externa y la reflexión interna.",
+        author: "John Locke",
+        publisher: "Fondo de Cultura Económica (FCE) / Editorial Verbum",
+        publicationDate: "31 de julio de 2020",
+        genres: ["Ensayo filosófico", "Epistemología", "Filosofía moderna"],
+        pages: "753 páginas (edición Fondo de Cultura Económica)",
+        language: "Español (castellano)",
+        isbn: "978-968-16-6042-0 (Fondo de Cultura Económica) / 978-84-1337-331-7 (Editorial Verbum)",
+        status: "En el catálogo",
+        format: "Tapa blanda (rústica) / libro electrónico (ePub/PDF)",
+      },
+      {
+        id: 5,
+        title: "La furia de los dioses (Hermanos de sangre n.º 3) (The Fury of the Gods)",
+        image: "assets/images/books/furiaDelosDioses.jpg",
+        description: "Varg y los Hermanos de Sangre se enfrentan al mayor desafío de sus vidas al intentar matar a un dragón, mientras Elvar lucha por consolidar su poder en Snakavik y dominar la ferocidad de un dios lobo. Al mismo tiempo, Biórr marcha hacia el norte y Guðvarr busca el favor de la diosa Lik-Rifa, conduciendo todos los caminos hacia una batalla final titánica que decidirá el destino de Vigrið.",
+        author: "John Gwynne",
+        publisher: "Ediciones Minotauro / Booket",
+        publicationDate: "26 de febrero de 2025",
+        genres: ["Fantasía épica", "Fantasía heroico", "Ficción de inspiración nórdica"],
+        pages: "560 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-450-1491-2 (edición Minotauro) / 978-84-450-2218-4 (edición Booket)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / edición de bolsillo / libro electrónico (ePub)",
+      },
+      {
+        id: 6,
+        title: "Hábitos atómicos. Cambios pequeños, resultados extraordinarios",
+        image: "assets/images/books/habitosAtomicos.jpg",
+        description: "Guía práctica basada en la biología, la psicología y la neurociencia que explica cómo los cambios minúsculos y diarios —mejorar apenas un 1 % cada día— generan transformaciones extraordinarias a largo plazo. El autor detalla un sistema paso a paso para construir buenos hábitos, eliminar los perjudiciales, diseñar un entorno favorable y centrarse en los sistemas en lugar de depender únicamente de la fuerza de voluntad.",
+        author: "James Clear",
+        publisher: "Editorial Diana",
+        publicationDate: "8 de septiembre de 2020",
+        genres: ["Autoayuda", "Desarrollo personal", "Psicología del comportamiento", "Productividad"],
+        pages: "456 páginas (edición especial en tapa dura).",
+        language: "Español (castellano y edición en español neutro)",
+        isbn: "978-84-18118-03-6 (edición rústica estándar) / 978-84-1119-115-9 (edición especial tapa dura)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / tapa dura / libro electrónico (ePub) / audiolibro.",
+      },
+      {
+        id: 7,
+        title: "Hábitos atómicos en acción. Ejercicios sencillos para construir la vida que deseas",
+        image: "assets/images/books/habitosAtomicosEnAccion.jpg",
+        description: "Cuaderno de trabajo práctico e interactivo diseñado para poner en marcha las cuatro leyes del cambio de conducta (hacer los hábitos obvios, atractivos, fáciles y satisfactorios). Incluye plantillas de seguimiento, ejercicios guiados, nuevas investigaciones sobre la ciencia de los hábitos y estrategias paso a paso para consolidar rutinas duraderas y eliminar malos hábitos.",
+        author: "James Clear",
+        publisher: "Editorial Diana",
+        publicationDate: "11 de diciembre de 2025",
+        genres: ["Autoayuda", "Crecimiento personal", "Cuaderno práctico", "Productividad"],
+        pages: "352 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-1119-301-6 (edición impresa) / 978-84-1119-302-3 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub).",
+      },
+      {
+        id: 8,
+        title: "El hambre de los dioses (Hermanos de sangre n.º 2) (The Hunger of the Gods)",
+        image: "assets/images/books/hambreDelosDioses.jpg",
+        description: "Lik-Rifa, la legendaria diosa dragona, ha escapado de su cautiverio eterno y busca desatar una nueva era de sangre y conquistas. Mientras Orka continúa la búsqueda incansable de su hijo desaparecido, los Hermanos de Sangre emprenden una carrera hacia el sur para rescatar a uno de los suyos y Varg da sus primeros pasos en la senda de la venganza. Por su parte, Elvar intenta cumplir su juramento de sangre convenciéndo a los Terrores de la Batalla para enfrentarse a las fuerzas de la dragona.",
+        author: "John Gwynne",
+        publisher: "Ediciones Minotauro / Booket",
+        publicationDate: "11 de octubre de 2023",
+        genres: ["Fantasía épica", "Fantasía heroica", "Ficción de inspiración nórdica"],
+        pages: "648 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-450-1490-5 (edición Minotauro) / 978-84-450-1139-3 (edición Booket) / 978-84-450-2274-0 (edición especial tapa dura) / 978-84-450-1643-5 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / edición de bolsillo / tapa dura con sobrecubierta / libro electrónico (ePub).",
+      },
+      {
+        id: 9,
+        title: "El hombre en busca de sentido.",
+        image: "assets/images/books/hombreEnBuscaSentido.jpg",
+        description: "Testimonio autobiográfico y ensayo psicológico en el que el psiquiatra austriaco Viktor Frankl relata su experiencia como prisionero en los campos de concentración nazis durante la Segunda Guerra Mundial. A partir del sufrimiento extremo y de la pérdida absoluta, expone cómo la libertad interior y la capacidad de encontrar un propósito vital permiten sobrevivir, sentando las bases de la logoterapia.",
+        author: "Viktor E. Frankl",
+        publisher: "Herder Editorial",
+        publicationDate: "4 de diciembre de 2015",
+        genres: ["Ensayo psicológico", "Autobiografía", "Memorias", "Filosofía existencial"],
+        pages: "216 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-254-3202-6 (edición rústica estándar) / 978-84-254-5109-6 (edición especial tapa dura) / 978-84-254-3989-6 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / tapa dura / libro electrónico (ePub) / audiolibro.",
+      },
+      {
+        id: 10,
+        title: "Indigno de ser humano (Ningen Shikkaku)",
+        image: "assets/images/books/indignoSerHumano.jpg",
+        description: "Novela semiautobiográfica estructurada en tres cuadernos en los que Yozo Oba narra en primera persona su progresivo declive personal y su incapacidad para comprender o encajar en la sociedad japonesa. Repudiado por su familia en Tokio tras un intento de suicidio, oculta su alienación tras una fachada de payaso mientras cae en el alcoholismo, la adicción a la morfina y la autodestrucción.",
+        author: "Osamu Dazai",
+        publisher: "Sajalín Editores",
+        publicationDate: "24 de mayo de 2010",
+        genres: ["Novela semiautobiográfica", "Ficción psicológica", "Literatura japonesa contemporánea"],
+        pages: "124 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-937413-7-2",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica)",
+      },
+      {
+        id: 11,
+        title: "Los miserables (Les Misérables)",
+        image: "assets/images/books/losMiserables.jpg",
+        description: "Novela histórica ambientada en la Francia de principios del siglo XIX que sigue la búsqueda de redención de Jean Valjean, un exconvicto condenado a diecinueve años de prisión por robar una hogaza de pan. Tras cambiar su vida gracias a la compasión del obispo Myriel, adopta a la joven Cosette. A lo largo de décadas, ambos deberán huir de la implacable persecución del inspector Javert mientras sus destinos se entrelazan con la miseria social, el amor y las barricadas de la Rebelión de junio de 1832 en París.",
+        author: "Victor Hugo",
+        publisher: "Alianza Editorial / Penguin Clásicos",
+        publicationDate: "29 de octubre de 2015",
+        genres: ["Novela histórica", "Romanticismo francés", "Realismo social", "Drama épico"],
+        pages: "1520 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-9105-112-1 (Penguin Clásicos) / 978-84-9104-154-2 (estuche Alianza Editorial)",
+        status: "En el catálogo",
+        format: "Tapa blanda (bolsillo y rústica en estuche de dos volúmenes)/ tapa dura / libro electrónico (ePub)",
+      },
+      {
+        id: 12,
+        title: "Nada",
+        image: "assets/images/books/nadaCarmenLaforet.jpg",
+        description: "Poco después de finalizar la Guerra Civil española, la joven Andrea llega a Barcelona llena de ilusión para estudiar Letras en la universidad. Sin embargo, al instalarse en el piso de sus parientes en la calle de Aribau, se encuentra con un ambiente opresivo, miserable y marcado por las tensiones familiares, que contrasta profundamente con la libertad y la amistad que descubre en la universidad junto a su compañera Ena.",
+        author: "Carmen Laforet",
+        publisher: "Austral Editorial / Ediciones Destino",
+        publicationDate: "1 de septiembre de 2021",
+        genres: ["Novela existencial de posguerra", "Novela de aprendizaje (Bildungsroman)", "Realismo social"],
+        pages: "368 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-233-5698-0 (Austral Contemporánea) / 978-84-233-5569-3 (Austral Educación) / 978-84-233-5985-1 (Destino tapa dura)",
+        status: "En el catálogo",
+        format: "Tapa blanda (rústica y bolsillo) / tapa dura con sobrecubierta / libro electrónico (ePub)",
+      },
+      {
+        id: 13,
+        title: "Noches blancas",
+        image: "assets/images/books/nochesBlancas.jpg",
+        description: "Durante el fenómeno luminoso del solsticio de verano en San Petersburgo, un joven soñador y profundamente solitario conoce por azar a Nástenka junto a un canal. A lo largo de cuatro noches consecutivas y una mañana, ambos comparten sus anhelos, recuerdos y heridas emocionales, mientras él se enamora perdidamente de ella sabiendo que espera el regreso de un antiguo amor.",
+        author: "Fiódor Dostoyevski",
+        publisher: "Nórdica Libros / Alianza Editorial",
+        publicationDate: "6 de junio de 2015",
+        genres: ["Novela corta", "Ficción sentimental", "Romanticismo ruso", "Realismo psicológico"],
+        pages: "224 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-16440-04-7 (Nórdica Libros rústica ilustrada) / 979-13-87922-22-1 (Nórdica edición de lujo) / 978-84-206-6566-5 (Alianza Editorial bolsillo)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica ilustrada) / edición de bolsillo / tapa dura / libro electrónico (ePub)",
+      },
+      {
+        id: 14,
+        title: "Nuestros destinos infinitos",
+        image: "assets/images/books/nuestrosDestinosInfinitos.jpg",
+        description: "Evelyn puede recordar todas sus vidas pasadas y cómo, en cada una de ellas, fue asesinada por Arden, un ser sobrenatural unido a su alma. Sin embargo, en su vida actual su hermana pequeña la necesita para sobrevivir. Para salvarla, Evelyn deberá encontrar a su perseguidor centenario antes de que él la halle a ella, descubrir el motivo de la caza, romper la maldición y evitar enamorarse de él una vez más.",
+        author: "Laura Steven",
+        publisher: "Umbriel (sello de Ediciones Urano / Urano World)",
+        publicationDate: "4 de marzo de 2025",
+        genres: ["Fantasía romántica (romantasy)", "Ficción sobrenatural", "Literatura juvenil/adulta joven (Young Adult)"],
+        pages: "352 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-10085-46-6 (edición limitada en tapa dura con cantos pintados) / 978-84-10495-47-0 (edición digital)",
+        status: "En el catálogo",
+        format:
+          "Tapa dura (cartoné con sobrecubierta y cantos tintados) / libro electrónico (ePub) / audiolibro",
+      },
+      {
+        id: 15,
+        title: "Nunca terminar. Desencadena tu mente y gana la guerra interior.",
+        image: "assets/images/books/nuncaTerminar.jpg",
+        description: "Memorias autobiográficas y guía de fortaleza mental en las que el ex-Navy SEAL y atleta de ultrarresistencia David Goggins abre las puertas de su «Laboratorio Mental». A través de relatos crudos sobre sus traumas, cirugías y carreras extremas, expone la filosofía, la psicología y las estrategias prácticas necesarias para superar la autocomplacencia, desafiar los límites impuestos y mantener una búsqueda constante de superación personal.",
+        author: "David Goggins",
+        publisher: "Lioncrest Publishing",
+        publicationDate: "10 de febrero de 2023",
+        genres: ["Autobiografía", "Memorias", "Desarrollo personal", "Psicología del rendimiento"],
+        pages: "346 páginas",
+        language: "Español (castellano)",
+        isbn: "978-1-5445-3470-1 (edición impresa) / 978-1-5445-3469-5 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda (rústica) / tapa dura / libro electrónico (ePub) / audiolibro",
+      },
+      {
+        id: 16,
+        title: "Siega (El arco de la Guadaña n.º 1)",
+        image: "assets/images/books/siega.jpg",
+        description: "En un futuro donde la humanidad ha vencido a las enfermedades, el envejecimiento y la muerte natural, la población debe ser controlada por una orden independiente de «segadores», los únicos autorizados a quitar la vida. Dos adolescentes, Citra y Rowan, son elegidos a regañadientes como aprendices de un veterano segador y deberán dominar el arte de matar sin perder su humanidad.",
+        author: "Neal Shusterman",
+        publisher: "Nocturna Ediciones (colección Literatura Mágica)",
+        publicationDate: "23 de octubre de 2017",
+        genres: ["Ciencia ficción", "Distopía", "Literatura juvenil/adulta joven (Young Adult)"],
+        pages: "525 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-16858-24-8 (edición impresa) / 978-84-16858-49-1 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub)",
+      },
+      {
+        id: 17,
+        title: "Nimbo (El arco de la Guadaña n.º 2)",
+        image: "assets/images/books/nimbo.jpg",
+        description: "Un año después de que los caminos de Citra y Rowan se separaran, crecen los rumores sobre un justiciero que persigue y reduce a cenizas a los segadores corruptos. Mientras la segadora Anastasia criba con compasión y desafía las crueles ideas del nuevo orden, el Nimbo —la inteligencia artificial omnisciente que gobierna el mundo— observa impotente cómo la corrupción amenaza con destruir la Guadaña desde dentro.",
+        author: "Neal Shusterman",
+        publisher: "Nocturna Ediciones (colección Literatura Mágica)",
+        publicationDate: "15 de octubre de 2018",
+        genres: ["Ciencia ficción", "Distopía", "Literatura juvenil/adulta joven (Young Adult)"],
+        pages: "600 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-16858-68-2 (edición impresa)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub)",
+      },
+      {
+        id: 18,
+        title: "Trueno (El arco de la Guadaña n.º 3)",
+        image: "assets/images/books/trueno.jpg",
+        description: "Tres años después de la desaparición de Anastasia y Lucifer, el corrupto segador Goddard ha llegado al poder y el Nimbo ha retirado la palabra a toda la humanidad, excepto a Grayson Tolliver. En el desenlace de la trilogía, las lealtades se ponen a prueba y reaparecen viejos amigos para decidir el futuro de la humanidad.",
+        author: "Neal Shusterman",
+        publisher: "Nocturna Ediciones (colección Literatura Mágica)",
+        publicationDate: "20 de julio de 2020",
+        genres: ["Ciencia ficción", "Distopía", "Literatura juvenil/adulta joven (Young Adult)"],
+        pages: "728 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-17834-61-6 (edición impresa)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub)",
+      },
+      {
+        id: 19,
+        title: "Cribas (El arco de la Guadaña n.º 4)",
+        image: "assets/images/books/cribas.jpg",
+        description: "Antología de relatos ambientados a lo largo de distintos siglos en el universo de El arco de la Guadaña, donde la humanidad ha conquistado la muerte natural y los segadores controlan la población. A través de historias protagonizadas tanto por viejos conocidos como por nuevos personajes, explora el origen de las reglas de la Guadaña, el arte, la moralidad y el sentido de la vida.",
+        author: "Neal Shusterman",
+        publisher: "Nocturna Ediciones (colección Literatura Mágica)",
+        publicationDate: "4 de marzo de 2024",
+        genres: ["Ciencia ficción", "Distopía", "Antología de relatos", "Literatura juvenil/adulta joven (Young Adult)"],
+        pages: "480 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-19680-35-8 (edición impresa) / 978-84-19680-57-0 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / libro electrónico (ePub)",
+      },
+      {
+        id: 20,
+        title: "La sombra de los dioses (Hermanos de sangre n.º 1) (The Shadow of the Gods)",
+        image: "assets/images/books/sombraDelosDioses.jpg",
+        description: "Ha pasado un siglo desde que los dioses lucharon entre sí y se extinguieron, dejando tras de sí huesos que otorgan un gran poder a quienes se atreven a buscarlos. Mientras los susurros de guerra resuenan en la tierra de Vigrið, el destino entrelaza los caminos de tres guerreros: Orka, una cazadora inmersa en una peligrosa búsqueda para rescatar a su hijo; Elvar, una mujer noble que anhela la fama y la gloria en el campo de batalla; y Varg, un esclavo fugitivo que busca venganza uniéndose a la compañía de mercenarios conocida como los Hermanos de Sangre.",
+        author: "John Gwynne",
+        publisher: "Ediciones Minotauro / Booket",
+        publicationDate: "11 de octubre de 2022",
+        genres: ["Fantasía épica", "Fantasía heroica", "Ficción de inspiración nórdica"],
+        pages: "496 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-450-1235-2 (edición Minotauro) / 978-84-450-1752-4 (edición Booket) / 978-84-450-2163-7 (edición especial tapa dura) / 978-84-450-1422-6 (edición digital)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / edición de bolsillo / tapa dura con cantos tintados / libro electrónico (ePub)",
+      },
+      {
+        id: 21,
+        title: "La sombra del viento (El Cementerio de los Libros Olvidados n.º 1)",
+        image: "assets/images/books/sombraViento.jpg",
+        description: "Un amanecer de 1945, en la Barcelona de posguerra, un librero lleva a su hijo Daniel Sempere al Cementerio de los Libros Olvidados, donde el joven escoge una novela titulada La sombra del viento, escrita por el misterioso Julián Carax. Fascinado por la historia, Daniel descubre que alguien lleva años quemando todos los ejemplares de los libros de Carax, lo que lo arrastra a un laberinto de intrigas, secretos familiares y tragedias ocultas en las sombras de la ciudad.",
+        author: "Carlos Ruiz Zafón",
+        publisher: "Editorial Planeta / Booket",
+        publicationDate: "7 de abril de 2026",
+        genres: ["Misterio", "Intriga", "Novela histórica", "Ficción gótica", "Drama romántico"],
+        pages: "608 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-08-16335-0 (Planeta rústica) / 978-84-08-16343-5 (Booket rústica) / 978-84-08-29975-2 (Booket tapa dura bolsillo) / 978-84-08-31832-3 (edición 25.º aniversario) / 978-84-08-32400-3 (edición interactiva)",
+        status: "En el catálogo",
+        format: "Tapa blanda con solapas (rústica) / edición de bolsillo / tapa dura con sobrecubierta / libro electrónico (ePub) / audiolibro",
+      },
+      {
+        id: 22,
+        title: "El último día de un condenado a muerte (Le Dernier Jour d'un condamné)",
+        image: "assets/images/books/ultimoDiaCondenadoMuerte.jpg",
+        description: "Alegato literario contra la pena de muerte narrado en primera persona a modo de diario íntimo desde una celda. Un hombre anónimo condenado a la guillotina relata hora tras hora la angustia, la soledad y el terror ante la inminencia de su ejecución, reflexionando sobre sus recuerdos, el destino de su hija pequeña y la crueldad del espectáculo público del cadalso.",
+        author: "Victor Hugo",
+        publisher: "Austral Editorial / Alianza Editorial / Ediciones Akal",
+        publicationDate: "22 de febrero de 2023",
+        genres: ["Novela corta", "Ficción psicológica", "Romanticismo francés", "Alegato social/filosófico"],
+        pages: "144 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-08-26843-7 (Austral) / 978-84-9104-965-4 (Alianza Editorial) / 978-84-460-2934-2 (Akal)",
+        status: "En el catálogo",
+        format: "Tapa blanda (rústica y edición de bolsillo) / libro electrónico (ePub)",
+      },
+      {
+        id: 23,
+        title: "El juego del ángel (El Cementerio de los Libros Olvidados n.º 2)",
+        image: "assets/images/books/juegoDelAngel.jpg",
+        description: "En la turbulenta Barcelona de los años veinte, el joven escritor David Martín malvive escribiendo novelas por entregas bajo seudónimo mientras sufre una enfermedad terminal y un amor imposible. Su destino da un vuelco cuando recibe la propuesta de un misterioso editor llamado Andreas Corelli, quien le ofrece una fortuna —y mucho más— a cambio de escribir un libro único capaz de cambiar el corazón y la mente de los hombres.",
+        author: "Carlos Ruiz Zafón",
+        publisher: "Editorial Planeta / Booket",
+        publicationDate: "11 de octubre de 2016",
+        genres: ["Misterio", "Intriga",  "Novela histórica", "Ficción gótica", "Suspense"],
+        pages: "680 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-08-08118-0 (primera edición Planeta) / 978-84-08-16336-7 (Planeta tapa dura) / 978-84-08-00433-2 (Booket bolsillo)",
+        status: "En el catálogo",
+        format:
+          "Tapa dura con sobrecubierta / tapa blanda (rústica y edición de bolsillo) / libro electrónico (ePub)",
+      },
+      {
+        id: 24,
+        title: "El prisionero del cielo (El Cementerio de los Libros Olvidados n.º 3)",
+        image: "assets/images/books/prisioneroDelCielo.jpg",
+        description: "En la Barcelona de 1957, Daniel Sempere y su amigo Fermín Romero de Torres se preparan para la boda de este último cuando un inquietante desconocido visita la librería de Sempere y amenaza con desvelar un oscuro secreto enterrado durante dos décadas. Al investigar la verdad, las tramas de La sombra del viento y El juego del ángel convergen en el pasado carcelario de Fermín en el castillo de Montjuïc y en la figura de David Martín, obligando a Daniel a enfrentarse a las sombras de su propia historia familiar.",
+        author: "Carlos Ruiz Zafón",
+        publisher: "Editorial Planeta / Booket",
+        publicationDate: "11 de octubre de 2016",
+        genres: ["Misterio", "Intriga", "Novela histórica", "Ficción gótica", "Suspense"],
+        pages: "384 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-08-10582-4 (primera edición Planeta) / 978-84-08-16337-4 (Planeta tapa dura) / 978-84-08-16345-9 (Booket bolsillo)",
+        status: "En el catálogo",
+        format:
+          "Tapa dura con sobrecubierta / tapa blanda (edición de bolsillo) / libro electrónico (ePub) / audiolibro",
+      },
+      {
+        id: 25,
+        title: "El laberinto de los espíritus (El Cementerio de los Libros Olvidados n.º 4)",
+        image: "assets/images/books/laberintoDelosEspiritus.jpg",
+        description: "En la Barcelona de finales de los años cincuenta, Daniel Sempere vive atormentado por el misterio de la muerte de su madre, Isabella. Mientras su esposa Bea y su amigo Fermín intentan rescatarlo del abismo, la desaparición del ministro Mauricio Valls desata una investigación encabezada por la enigmática Alicia Gris, revelando una oscura conjura desde las entrañas del régimen franquista que conecta todos los secretos de la saga.",
+        author: "Carlos Ruiz Zafón",
+        publisher: "Editorial Planeta / Booket",
+        publicationDate: "7 de abril de 2021",
+        genres: ["Misterio", "Intriga", "Novela histórica", "Ficción gótica", "Suspense"],
+        pages: "928 páginas",
+        language: "Español (castellano)",
+        isbn: "978-84-08-16338-1 (Planeta tapa dura) / 978-84-08-18682-3 (Planeta tapa blanda) / 978-84-08-24132-4 (Booket bolsillo)",
+        status: "En el catálogo",
+        format: "Tapa dura con sobrecubierta / tapa blanda (rústica y edición de bolsillo) / libro electrónico (ePub) / audiolibro",
+      },
+    ];
+
+// Orden alfabético por título, sin modificar los identificadores.
+export const initialBooks = catalog.sort((a, b) =>
+  a.title.localeCompare(b.title, "es", { sensitivity: "base" })
+);
+
+// Lista única de géneros obtenida de los propios libros.
+export const initialGenres = [
+  ...new Set(initialBooks.flatMap((book) => book.genres ?? [])),
+].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+
+
+##############################################################################
+ARCHIVO: js/models/AppModel.js
+##############################################################################
+
+
+
+
+##############################################################################
+ARCHIVO: js/utils/Router.js
+##############################################################################
+
+
+
+
+##############################################################################
+ARCHIVO: js/views/AddBookView.js
+##############################################################################
+
+import { initialGenres } from "../data/catalog.js";
+
+export default class AddBookView {
+  constructor() {
+    this.app = document.getElementById("app");
+    this.genres = initialGenres;
+  }
+  render() {
+    this.app.innerHTML = `
+    <div class="add-book-screen">
+      <header class="add-book-header">
+        <button id="back-home" class="back-button">
+          ← Volver
+        </button>
+        <h1>RemoteBook</h1>
+      </header>
+      <main class="add-book-content">
+        <section class="add-book-heading">
+          <h2>Añadir un libro</h2>
+          <p>Introduce los datos del libroque quieres añadir a tu biblioteca.</p>
+        </section>
+        <form id="add-book-form">
+          <section class="form-section">
+            <h3>Información principal</h3>
+            <div class="form-group">
+              <label for="book-title">Título del libro *</label>
+              <input
+                type="text"
+                id="book-title"
+                required
+                placeholder="Introduce el título">
+            </div>
+            <div class="form-group">
+              <label for="book-author">Autor *</label>
+              <input
+                type="text"
+                id="book-author"
+                required
+                placeholder="Nombre del autor">
+            </div>
+<div class="form-group">
+              <label for="book-description">Descripción</label>
+              <textarea
+                id="book-description"
+                rows="4"
+                placeholder="Describe el contenido..."
+              ></textarea>
+            </div>
+            <div class="form-group">
+              <label for="book-image">Ruta de la portada</label>
+              <input
+                type="text"
+                id="book-image"
+                placeholder="assets/images/books/portada.jpg">
+              <small>Introduce la ruta de una imagenque esté dentro del proyecto.</small>
+            </div>
+          </section>
+          <section class="form-section">
+            <h3>Datos adicionales</h3>
+            <div class="form-group">
+              <label for="book-publisher">Editorial</label>
+              <input type="text" id="book-publisher">
+            </div>
+            <div class="form-group">
+              <label for="book-date">Fecha de publicación</label>
+              <input type="date" id="book-date">
+            </div>
+
+            <div class="form-group">
+              <label>Géneros literarios</label>
+              <p class="genre-help">Puedes seleccionar uno o varios géneros.</p>
+              <div class="genre-checkbox-list">
+                ${this.genres.map(genre => `
+                <label>
+                  <input type="checkbox" name="book-genres" value="${this.escapeHTML(genre)}">
+                  ${this.escapeHTML(genre)}
+                </label>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="book-pages">Número de páginas</label>
+              <input
+                type="number"
+                id="book-pages"
+                min="1"
+                placeholder="Ej. 250">
+            </div>
+            <div class="form-group">
+              <label for="book-language">Idioma</label>
+              <input
+                type="text"
+                id="book-language"
+                placeholder="Ej. Español">
+            </div>
+            <div class="form-group">
+              <label for="book-isbn">ISBN</label>
+              <input type="text" id="book-isbn">
+            </div>
+          </section>
+          <div class="form-actions">
+            <button type="submit" class="save-book-button">
+              Guardar libro
+            </button>
+            <button type="button" id="cancel-add-book" class="cancel-book-button">
+              Cancelar
+            </button>
+          </div>
+          <p id="form-message" class="form-message" aria-live="polite"></p>
+        </form>
+      </main>
+    </div>`;
+  }
+  escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[character]);
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/BookDetailView.js
+##############################################################################
+
+
+
+
+##############################################################################
+ARCHIVO: js/views/CollectionView.js
+##############################################################################
+
+export default class CollectionView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+
+  render(books, order = "title-asc") {
+    const sortedBooks = [...books].sort((a, b) => {
+      if (order === "title-desc") return b.title.localeCompare(a.title, "es", { sensitivity: "base" });
+      if (order === "recent") return Number(b.id) - Number(a.id);
+      return a.title.localeCompare(b.title, "es", { sensitivity: "base" });
+    });
+
+    this.app.innerHTML = `
+      <div class="home-screen collection-screen">
+        <header class="home-header">
+          <div class="brand">
+            <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="header-logo">
+            <h1>RemoteBook</h1>
+          </div>
+          <button class="profile-button settings-shortcut" type="button" id="settings-button" aria-label="Configuración">⚙</button>
+        </header>
+        <main class="home-content">
+          <section class="welcome-section">
+            <h2>Mi biblioteca personal</h2>
+            <p>Tu colección de libros. Puedes guardar hasta 10 títulos.</p>
+            <div class="collection-capacity">
+              <strong>${sortedBooks.length}/10 libros</strong>
+              <div class="capacity-track"><span style="width:${sortedBooks.length * 10}%"></span></div>
+            </div>
+          </section>
+          <section class="ranking-section">
+            <div class="ranking-header">
+              <h2>Mi colección</h2>
+              <span class="book-count">${sortedBooks.length} de 10</span>
+            </div>
+            <div class="ranking-list">
+              ${sortedBooks.length ? sortedBooks.map((book, index) => `
+                <article class="ranking-item">
+                  <span class="ranking-number">${index + 1}</span>
+                  <button class="book-button" type="button" data-book-id="${book.id}">
+                    <img src="${this.escapeHTML(book.image)}" alt="Portada de ${this.escapeHTML(book.title)}" class="ranking-cover">
+                    <div class="ranking-information">
+                      <h3>${this.escapeHTML(book.title)}</h3>
+                      <p>${this.escapeHTML(book.author || "Autor no especificado")}</p>
+                      <div class="book-genre-tags">
+                        ${(book.genres || []).map((genre) => `<span class="book-genre-tag">${this.escapeHTML(genre)}</span>`).join("")}
+                      </div>
+                      <span class="view-details">Ver información →</span>
+                    </div>
+                  </button>
+                </article>`).join("") : `
+                <div class="empty-books collection-empty">
+                  <h3>Tu biblioteca está vacía</h3>
+                  <p>Explora el catálogo, abre la ficha de un libro y pulsa «Añadir a mi biblioteca» para guardarlo aquí.</p>
+                  <button type="button" id="go-catalog" class="return-button">Explorar catálogo</button>
+                </div>`}
+            </div>
+          </section>
+        </main>
+        <footer class="bottom-navigation">
+          <button class="nav-item" type="button" id="home-nav"><span>⌂</span><small>Inicio</small></button>
+          <button class="nav-item active" type="button" id="collection-nav"><span>▤</span><small>Mi biblioteca (${sortedBooks.length}/10)</small></button>
+          <button class="nav-item" type="button" id="add-book"><span>＋</span><small>Añadir</small></button>
+          <button class="nav-item" type="button" id="settings-nav"><span>⚙</span><small>Configuración</small></button>
+        </footer>
+      </div>`;
+  }
+
+  escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[character]);
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/HomeView.js
+##############################################################################
+
+export default class HomeView {
+  constructor() {
+    this.app = document.getElementById("app");
+    this.extraGenres = [
+      "Aventura", "Autobiografía", "Ciencia ficción", "Clásicos",
+      "Crecimiento personal", "Distopía", "Drama", "Ensayo",
+      "Fantasía", "Filosofía", "Misterio", "Novela histórica",
+      "Novela negra", "Novela posapocalíptica", "Psicología",
+      "Romance", "Suspense", "Terror", "Thriller",
+    ];
+  }
+
+  getBookGenres(book) {
+    return Array.isArray(book.genres)
+      ? book.genres
+      : book.genre
+        ? [book.genre]
+        : [];
+  }
+
+  render(books, selectedGenres = [], showAllGenres = false, searchMode = "OR", collectionIds = [], order = "title-asc") {
+    // Primero se muestran los géneros que realmente existen en el catálogo.
+    const catalogGenres = [...new Set(
+      books.flatMap((book) => this.getBookGenres(book))
+    )].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+    // Los géneros adicionales aparecen después, como opciones complementarias.
+    const additionalGenres = this.extraGenres
+      .filter((genre) => !catalogGenres.some(
+        (catalogGenre) => catalogGenre.localeCompare(genre, "es", { sensitivity: "base" }) === 0
+      ))
+      .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+    const allGenres = [...catalogGenres, ...additionalGenres];
+    const visibleGenres = showAllGenres ? allGenres : allGenres.slice(0, 8);
+
+    const visibleBooks = books.filter((book) => {
+      if (selectedGenres.length === 0) return true;
+      const bookGenres = this.getBookGenres(book);
+      return searchMode === "AND"
+        ? selectedGenres.every((genre) => bookGenres.includes(genre))
+        : selectedGenres.some((genre) => bookGenres.includes(genre));
+    });
+
+    visibleBooks.sort((a, b) => {
+      if (order === "title-desc") return b.title.localeCompare(a.title, "es", { sensitivity: "base" });
+      if (order === "recent") return Number(b.id) - Number(a.id);
+      return a.title.localeCompare(b.title, "es", { sensitivity: "base" });
+    });
+
+    this.app.innerHTML = `
+      <div class="home-screen">
+        <header class="home-header">
+          <div class="brand">
+            <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="header-logo">
+            <h1>RemoteBook</h1>
+          </div>
+          <button class="profile-button" type="button" id="profile-button"
+            aria-label="Abrir perfil" title="Perfil">
+            <span aria-hidden="true">👤</span>
+          </button>
+        </header>
+
+        <main class="home-content">
+          <section class="welcome-section">
+            <h2>Explorar catálogo</h2>
+            <p>Busca libros y añádelos a tu colección personal.</p>
+          </section>
+
+          <div class="search-section">
+            <input type="search" id="search-book" placeholder="Buscar por título o autor..." aria-label="Buscar libros">
+          </div>
+
+          <section class="genre-section">
+            <div class="genre-heading">
+              <div><h2>Explorar por género</h2><p>Selecciona uno o varios géneros</p></div>
+              <button id="toggle-genres" class="toggle-genres-button" type="button">
+                ${showAllGenres ? "Ver menos ↑" : "Ver todo ↓"}
+              </button>
+            </div>
+
+            <div class="genre-list ${showAllGenres ? "expanded" : ""}">
+              <button class="genre-button ${selectedGenres.length === 0 ? "active" : ""}"
+                data-genre="Todos" type="button">Todos</button>
+              ${visibleGenres.map((genre) => `
+                <button class="genre-button ${selectedGenres.includes(genre) ? "active" : ""}"
+                  data-genre="${this.escapeHTML(genre)}" type="button">${this.escapeHTML(genre)}</button>
+              `).join("")}
+            </div>
+
+            <div class="genre-search-mode" role="group" aria-label="Tipo de coincidencia de géneros">
+              <span>Tipo de coincidencia:</span>
+              <button type="button" class="mode-button ${searchMode === "OR" ? "active" : ""}"
+                data-mode="OR" aria-pressed="${searchMode === "OR"}">Generalizado</button>
+              <button type="button" class="mode-button ${searchMode === "AND" ? "active" : ""}"
+                data-mode="AND" aria-pressed="${searchMode === "AND"}">Específico</button>
+            </div>
+          </section>
+
+          <section class="ranking-section">
+            <div class="ranking-header">
+              <h2>Libros disponibles</h2>
+              <span class="book-count">${visibleBooks.length} resultados</span>
+            </div>
+            <div class="ranking-list">
+              ${visibleBooks.length ? visibleBooks.map((book, index) => {
+                const inCollection = collectionIds.includes(book.id);
+                return `
+                  <article class="ranking-item">
+                    <span class="ranking-number">${index + 1}</span>
+                    <button class="book-button" type="button" data-book-id="${this.escapeHTML(book.id)}">
+                      <img src="${this.escapeHTML(book.image)}" alt="Portada de ${this.escapeHTML(book.title)}" class="ranking-cover">
+                      <div class="ranking-information">
+                        <h3>${this.escapeHTML(book.title)}</h3>
+                        <p>${this.escapeHTML(book.author || "Autor no especificado")}</p>
+                        <div class="book-genre-tags">
+                          ${this.getBookGenres(book).map((genre) => `<span class="book-genre-tag">${this.escapeHTML(genre)}</span>`).join("")}
+                        </div>
+                        <span class="view-details">${inCollection ? "En mi biblioteca · Ver información →" : "Ver información →"}</span>
+                      </div>
+                    </button>
+                  </article>`;
+              }).join("") : `
+                <div class="empty-books">
+                  <p>No hay libros con ${selectedGenres.length ? "esa combinación de géneros" : "ese criterio de búsqueda"}.</p>
+                </div>`}
+            </div>
+          </section>
+        </main>
+
+        <footer class="bottom-navigation" aria-label="Navegación principal">
+          <button class="nav-item active" type="button" id="home-nav" aria-current="page">
+            <span aria-hidden="true">⌂</span><small>Inicio</small>
+          </button>
+          <button class="nav-item" type="button" id="collection-nav">
+            <span aria-hidden="true">▤</span><small>Mi biblioteca (${collectionIds.length}/10)</small>
+          </button>
+          <button class="nav-item" type="button" id="add-book">
+            <span aria-hidden="true">＋</span><small>Añadir</small>
+          </button>
+          <button class="nav-item" type="button" id="settings-nav">
+            <span aria-hidden="true">⚙</span><small>Configuración</small>
+          </button>
+        </footer>
+      </div>`;
+  }
+
+  escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[character]);
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/LibraryView.js
+##############################################################################
+
+export default class LibraryView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+
+  render(book, isInCollection = false, collectionCount = 0) {
+    const genres = Array.isArray(book.genres) ? book.genres : book.genre ? [book.genre] : [];
+    const value = (field, fallback = "No especificado") => this.escapeHTML(book[field] || fallback);
+    const collectionFull = collectionCount >= 10;
+    const collectionAction = isInCollection
+      ? `<button type="button" id="toggle-collection" class="collection-action remove">Quitar de mi biblioteca</button>`
+      : `<button type="button" id="toggle-collection" class="collection-action" ${collectionFull ? "disabled" : ""}>Añadir a mi biblioteca</button>`;
+
+    this.app.innerHTML = `
+      <div class="library-detail-screen">
+        <header class="detail-header">
+          <button type="button" id="back-home" class="back-button">← Volver</button>
+          <h1>RemoteBook</h1>
+        </header>
+
+        <main class="book-detail-content">
+          <section class="book-detail-top">
+            <div class="detail-cover">
+              <img src="${value("image", "assets/images/remotebook-icono.png")}" alt="Portada de ${value("title")}">
+            </div>
+            <div class="detail-main-info">
+              <h2>${value("title")}</h2>
+              <p class="detail-author">${value("author")}</p>
+              <p class="genre-instruction">Pulsa un género para buscar libros relacionados</p>
+              <div class="detail-genre-tags">
+                ${genres.length ? genres.map((genre) => `<button type="button" class="detail-genre-tag genre-link" data-genre="${this.escapeHTML(genre)}">${this.escapeHTML(genre)}</button>`).join("") : '<span class="detail-genre-tag">Sin género asignado</span>'}
+              </div>
+              <div class="collection-action-area">
+                ${collectionAction}
+                <p class="collection-counter">${collectionCount}/10 libros guardados en tu colección</p>
+                ${collectionFull && !isInCollection ? '<p class="collection-limit-message">Has alcanzado el límite de 10 libros. Quita uno de tu colección para añadir otro.</p>' : ""}
+              </div>
+            </div>
+          </section>
+
+          <section class="book-description-section">
+            <h2>Sinopsis</h2>
+            <p>${value("description", "No hay una descripción disponible.")}</p>
+          </section>
+
+          <section class="book-data-section">
+            <h2>Información general</h2>
+            <div class="book-data-list">
+              ${this.dataRow("Autor", value("author"))}
+              ${this.dataRow("Editorial", value("publisher"))}
+              ${this.dataRow("Fecha de publicación", value("publicationDate", "No especificada"))}
+              ${this.dataRow("Número de páginas", value("pages"))}
+              ${this.dataRow("Idioma", value("language"))}
+              ${this.dataRow("ISBN", value("isbn"))}
+            </div>
+          </section>
+
+          <section class="book-status-section">
+            <h2>Mi colección</h2>
+            <div class="book-data-list">
+              ${this.dataRow("Estado", isInCollection ? "En mi biblioteca" : "En el catálogo")}
+              ${this.dataRow("Formato", value("format"))}
+            </div>
+          </section>
+        </main>
+
+        <footer class="detail-footer">
+          <button type="button" id="back-home-footer" class="return-button">← Volver al catálogo</button>
+        </footer>
+      </div>`;
+  }
+
+  dataRow(label, content) {
+    return `<div class="book-data-item"><span>${label}</span><strong>${content}</strong></div>`;
+  }
+
+  escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[character]);
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/LoginView.js
+##############################################################################
+
+export default class LoginView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+
+  render() {
+    this.app.innerHTML = `
+      <div class="login-screen">
+        <main class="login-container">
+          <header class="login-header">
+            <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="login-logo">
+            <h1>RemoteBook</h1>
+            <p>Tu biblioteca, siempre contigo</p>
+          </header>
+          <section class="login-card">
+            <div class="login-heading">
+              <h2>Iniciar sesión</h2>
+              <p>Accede a tu espacio personal y consulta tu biblioteca.</p>
+            </div>
+            <form id="login-form">
+              <div class="login-group">
+                <label for="login-email">Correo electrónico</label>
+                <input
+                  type="email"
+                  id="login-email"
+                  placeholder="usuario@correo.com"
+                  autocomplete="username"
+                  required
+                >
+              </div>
+              <div class="login-group">
+                <label for="login-password">Contraseña</label>
+                <input
+                  type="password"
+                  id="login-password"
+                  placeholder="Introduce tu contraseña"
+                  autocomplete="current-password"
+                  required
+                >
+              </div>
+              <button type="submit" class="login-button">
+                Iniciar sesión
+              </button>
+              <p id="login-message" class="login-message" aria-live="polite"></p>
+            </form>
+          </section>
+          <footer class="login-footer">
+            <p>© 2026 RemoteBook</p>
+          </footer>
+        </main>
+      </div>
+    `;
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/ProfileView.js
+##############################################################################
+
+export default class ProfileView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+  render(user, bookCount = 0) {
+    this.app.innerHTML = `
+    <div class="profile-screen">
+      <header class="profile-header">
+        <button id="back-home" class="back-button">
+          ← Volver
+        </button>
+        <h1>RemoteBook</h1>
+      </header>
+      <main class="profile-content">
+        <section class="profile-heading">
+          <h2>Mi perfil</h2>
+          <p>Consulta tu información personal y administra tu cuenta.</p>
+        </section>
+        <section class="profile-user-card">
+          <div class="profile-avatar">
+            <span>👤</span>
+          </div>
+          <h3>${this.escapeHTML(user.name)}</h3>
+          <p>${this.escapeHTML(user.email)}</p>
+        </section>
+        <section class="profile-statistics">
+          <div class="profile-stat-card">
+            <strong>${bookCount}</strong>
+            <span>Libros en mi biblioteca</span>
+          </div>
+          <div class="profile-stat-card">
+            <strong>2026</strong>
+            <span>Miembro desde</span>
+          </div>
+        </section>
+        <section class="profile-information">
+          <h3>Información personal</h3>
+          <div class="profile-data-item">
+            <span>Nombre</span>
+            <strong>${this.escapeHTML(user.name)}</strong>
+          </div>
+          <div class="profile-data-item">
+            <span>Correo electrónico</span>
+            <strong>${this.escapeHTML(user.email)}</strong>
+          </div>
+        </section>
+        <section class="profile-options">
+          <h3>Opciones de usuario</h3>
+          <button type="button" id="profile-library" class="profile-option">
+            <span>📚 Mi biblioteca</span>
+            <span>›</span>
+          </button>
+          <button type="button" id="profile-settings" class="profile-option">
+            <span>⚙️ Configuración</span>
+            <span>›</span>
+          </button>
+          <button type="button" id="logout-button" class="profile-option logout-option">
+            <span>↪ Cerrar sesión</span>
+            <span>›</span>
+          </button>
+        </section>
+      </main>
+    </div>`;
+  }
+
+  escapeHTML(value) {
+    return String(value ?? "").replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/SettingsView.js
+##############################################################################
+
+export default class SettingsView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+
+  render(settings, capabilities = {}) {
+    const checked = (value) => value ? "checked" : "";
+    const selected = (value, expected) => value === expected ? "selected" : "";
+    const toggle = (id, label, value, description = "") => `
+      <label class="setting-row" for="${id}">
+        <span class="setting-copy"><strong>${label}</strong>${description ? `<small>${description}</small>` : ""}</span>
+        <input class="setting-switch" type="checkbox" id="${id}" ${checked(value)}>
+      </label>`;
+    const select = (id, label, value, options, description = "") => `
+      <label class="setting-row setting-select-row" for="${id}">
+        <span class="setting-copy"><strong>${label}</strong>${description ? `<small>${description}</small>` : ""}</span>
+        <select id="${id}" class="setting-select">${options.map(([v, name]) => `<option value="${v}" ${selected(value, v)}>${name}</option>`).join("")}</select>
+      </label>`;
+    const section = (icon, title, description, content) => `
+      <section class="settings-card"><div class="settings-section-heading"><span>${icon}</span><div><h2>${title}</h2><p>${description}</p></div></div>${content}</section>`;
+
+    this.app.innerHTML = `
+      <div class="settings-screen">
+        <header class="settings-header">
+          <button type="button" class="back-button" id="settings-back">← Inicio</button>
+          <div class="settings-brand"><img src="assets/images/remotebook-icono.png" alt=""><h1>Configuración</h1></div>
+        </header>
+        <main class="settings-content">
+          <section class="settings-intro"><h2>Personaliza RemoteBook</h2><p>Administra la apariencia, las alertas, la privacidad y el comportamiento de la aplicación.</p></section>
+
+          ${section("🎨", "Apariencia y diseño", "Personaliza cómo se muestra la aplicación.", `
+            ${select("setting-theme", "Tema", settings.appearance.theme, [["light","Claro · Azul y blanco"],["dark","Oscuro · Naranja y negro"]])}
+            ${select("setting-font", "Tamaño de fuente", settings.appearance.fontSize, [["small","Pequeño · 10–16 px"],["medium","Mediano · 14–20 px"],["large","Grande · 18–26 px"]])}
+            ${select("setting-language", "Idioma", settings.appearance.language, [["es","Español"],["en","English"]])}
+          `)}
+
+          ${section("🔔", "Notificaciones", "Elige cuándo y cómo quieres recibir avisos.", `
+            ${toggle("setting-notifications", "Activar alertas", settings.notifications.enabled, "Muestra avisos dentro de RemoteBook y notificaciones del navegador si das permiso.")}
+            <div class="settings-subgroup"><h3>Tipos de alertas</h3>
+              ${toggle("alert-book-added", "Libro añadido correctamente", settings.notifications.events.bookAdded)}
+              ${toggle("alert-collection-added", "Libro guardado en Mi biblioteca", settings.notifications.events.collectionAdded)}
+              ${toggle("alert-collection-removed", "Libro retirado de Mi biblioteca", settings.notifications.events.collectionRemoved)}
+              ${toggle("alert-book-opened", "Al abrir la ficha de un libro", settings.notifications.events.bookOpened)}
+              ${toggle("alert-limit", "Límite de 10 libros alcanzado", settings.notifications.events.limitReached)}
+            </div>
+            ${toggle("setting-sound", "Sonidos de aviso", settings.notifications.sound)}
+            ${select("setting-sound-file", "Sonido", settings.notifications.soundFile, [["assets/audio/myMind_acusticGuitar.mp3","Guitarra acústica"],["assets/audio/unusual_guitar.mp3","Guitarra suave"],["assets/audio/letMeGo.mp3","Let Me Go"],["assets/audio/callMe.mp3","Call Me"],["assets/audio/lewisCapaldi_emotionalPiano.mp3","Piano emocional"]])}
+            <div class="setting-actions"><button type="button" class="secondary-setting-button" id="preview-sound">▶ Escuchar sonido</button><button type="button" class="secondary-setting-button" id="request-notifications">Permitir notificaciones</button></div>
+            <p class="setting-note" id="notification-permission-status">Permiso del navegador: ${capabilities.notification || "sin consultar"}</p>
+            ${toggle("setting-vibration", "Vibración", settings.notifications.vibration, "Disponible en dispositivos y navegadores compatibles.")}
+            <div class="settings-subgroup"><h3>No molestar</h3>
+              ${toggle("setting-dnd", "Activar horario de silencio", settings.notifications.dnd.enabled)}
+              <div class="setting-time-grid"><label>Desde <input id="setting-dnd-start" type="time" value="${settings.notifications.dnd.start}"></label><label>Hasta <input id="setting-dnd-end" type="time" value="${settings.notifications.dnd.end}"></label></div>
+            </div>
+          `)}
+
+          ${section("🔐", "Privacidad y permisos", "Controla los permisos que RemoteBook podrá solicitar cuando utilices una función.", `
+            ${toggle("setting-camera", "Permitir uso de cámara", settings.privacy.camera, "Preferencia para fotografiar portadas. El navegador solicitará permiso al usar la cámara.")}
+            ${toggle("setting-image-upload", "Permitir seleccionar imágenes del dispositivo", settings.privacy.imageUpload, "Permite preparar la selección de una portada desde archivos o galería.")}
+            <div class="setting-actions"><button type="button" class="secondary-setting-button" id="test-camera">Comprobar permiso de cámara</button><button type="button" class="secondary-setting-button" id="test-location">Comprobar permiso de ubicación</button><button type="button" class="secondary-setting-button" id="share-contact-info" ${capabilities.contacts ? "" : "disabled"}>Seleccionar contacto</button></div>
+            <p class="setting-note" id="privacy-permission-status">Ubicación y contactos solo se consultan si pulsas sus botones. Contactos: ${capabilities.contacts ? "API disponible" : "no compatible en este navegador"}.</p>
+            ${toggle("setting-history", "Guardar historial de libros consultados", settings.privacy.history)}
+            ${toggle("setting-analytics", "Permitir analítica de uso local", settings.privacy.analytics, "Actualmente no se envían datos a ningún servidor; esta opción queda como preferencia local.")}
+            <div class="setting-actions"><button type="button" class="danger-setting-button" id="clear-history">Borrar historial de consultas</button></div>
+          `)}
+
+          ${section("📶", "Rendimiento, datos y almacenamiento", "Preferencias preparadas para las futuras descargas y documentos PDF.", `
+            ${select("setting-network", "Uso de red para descargas", settings.performance.network, [["any","Wi-Fi o datos móviles"],["wifi","Solo Wi-Fi"]], "La preferencia se aplicará cuando se incorpore la descarga de archivos.")}
+            ${toggle("setting-background-download", "Permitir descargas en segundo plano", settings.performance.backgroundDownload, "Preferencia para futuras descargas automáticas de PDF.")}
+            ${toggle("setting-auto-download", "Descargar automáticamente libros de Mi biblioteca", settings.performance.autoDownload, "Si se desactiva, la ficha mostrará una opción de descarga manual cuando se implemente.")}
+            ${select("setting-quality", "Calidad multimedia", settings.performance.quality, [["low","Baja · Ahorro de datos"],["normal","Normal"],["high","Alta"]])}
+            ${select("setting-cache", "Gestión de caché", settings.performance.cache, [["standard","Estándar"],["reduced","Reducida"]])}
+            <div class="setting-actions"><button type="button" class="secondary-setting-button" id="clear-cache">Limpiar caché de la aplicación</button></div>
+          `)}
+
+          ${section("⚙️", "Comportamiento y funciones", "Ajusta algunas acciones de la aplicación.", `
+            ${toggle("setting-autoplay", "Reproducción automática", settings.behavior.autoplay, "Para contenidos audiovisuales compatibles.")}
+            ${select("setting-order", "Orden del catálogo", settings.behavior.order, [["title-asc","Nombre · A a Z"],["title-desc","Nombre · Z a A"],["recent","Añadidos recientemente"]])}
+            ${select("setting-units", "Unidades de medida", settings.behavior.units, [["metric","Métrico"],["imperial","Imperial"]])}
+            ${toggle("setting-preview", "Mostrar vista previa de contenido", settings.behavior.preview)}
+          `)}
+
+          ${section("ⓘ", "Soporte e información legal", "Información de la aplicación.", `
+            <div class="settings-static-row"><strong>Ayuda</strong><span>Canal de soporte pendiente de configurar</span></div>
+            <div class="settings-static-row"><strong>Versión</strong><span>RemoteBook 1.2.0 (desarrollo)</span></div>
+            <div class="settings-static-row"><strong>Términos y condiciones</strong><span>Pendiente de publicación</span></div>
+            <div class="settings-static-row"><strong>Política de privacidad</strong><span>Pendiente de publicación</span></div>
+          `)}
+          <p class="settings-save-status" id="settings-save-status" aria-live="polite">Los cambios se guardan automáticamente en este dispositivo.</p>
+        </main>
+        <footer class="bottom-navigation settings-bottom-navigation">
+          <button class="nav-item" type="button" id="home-nav"><span>⌂</span><small>Inicio</small></button>
+          <button class="nav-item" type="button" id="collection-nav"><span>▤</span><small>Mi biblioteca</small></button>
+          <button class="nav-item" type="button" id="add-book"><span>＋</span><small>Añadir</small></button>
+          <button class="nav-item active" type="button" id="settings-nav"><span>⚙</span><small>Configuración</small></button>
+        </footer>
+      </div>`;
+  }
+}
+
+
+
+##############################################################################
+ARCHIVO: js/views/SplashView.js
+##############################################################################
+
+export default class SplashView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+  render() {
+    this.app.innerHTML = `
+    <section class="splash-screen">
+      <div class="splash-content">
+        <img
+        src="assets/images/remotebook-logo.png"
+        alt="Logotipo de RemoteBook"
+        class="splash-logo">
+        <p class="splash-description">
+          Tus libros y audiovisuales siempre contigo
+        </p>
+        <div class="loader"></div>
+      </div>
+    </section>`;
+  }
+}
