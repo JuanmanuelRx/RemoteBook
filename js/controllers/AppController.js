@@ -6,6 +6,10 @@ import AddBookView from "../views/AddBookView.js";
 import LoginView from "../views/LoginView.js";
 import ProfileView from "../views/ProfileView.js";
 import SettingsView from "../views/SettingsView.js";
+import AudioModel from "../models/AudioModel.js";
+import AudioPickerView from "../views/AudioPickerView.js";
+import AudioManager from "../utils/AudioManager.js";
+import AudioStorage from "../utils/AudioStorage.js";
 import { initialBooks } from "../data/catalog.js";
 
 const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
@@ -30,9 +34,17 @@ const DEFAULT_SETTINGS = {
       limitReached: true,
     },
     sound: false,
-    soundFile: "assets/audio/myMind_acusticGuitar.mp3",
+    soundEffectId: null,
     vibration: false,
     dnd: { enabled: false, start: "22:00", end: "08:00" },
+  },
+  audio: {
+    musicId: null,
+    personalMusicId: null,
+    soundEffectId: null,
+    volume: 0.5,
+    loop: true,
+    musicEnabled: false,
   },
   privacy: {
     camera: false,
@@ -65,6 +77,10 @@ export default class AppController {
     this.loginView = new LoginView();
     this.profileView = new ProfileView();
     this.settingsView = new SettingsView();
+    this.audioModel = new AudioModel();
+    this.audioPickerView = new AudioPickerView();
+    this.audioManager = new AudioManager();
+    this.audioStorage = new AudioStorage();
 
     this.user = {
       name: LOCAL_USER.name,
@@ -559,24 +575,20 @@ export default class AppController {
   }
 
   showSettings() {
-    const notificationStatus =
-      "Notification" in window ? Notification.permission : "no compatible";
+    const notificationStatus = "Notification" in window ? Notification.permission : "no compatible";
     const contactsAvailable = Boolean(navigator.contacts?.select);
     this.settingsView.render(this.settings, {
       notification: notificationStatus,
       contacts: contactsAvailable,
     });
     this.translateCurrentView();
-    document
-      .getElementById("settings-back")
-      ?.addEventListener("click", () => this.showHome());
+    document.getElementById("settings-back")?.addEventListener("click", () => this.showHome());
     const simpleBindings = {
       "setting-theme": ["appearance", "theme"],
       "setting-font": ["appearance", "fontSize"],
       "setting-language": ["appearance", "language"],
       "setting-notifications": ["notifications", "enabled"],
       "setting-sound": ["notifications", "sound"],
-      "setting-sound-file": ["notifications", "soundFile"],
       "setting-vibration": ["notifications", "vibration"],
       "setting-dnd": ["notifications", "dnd", "enabled"],
       "setting-dnd-start": ["notifications", "dnd", "start"],
@@ -600,8 +612,7 @@ export default class AppController {
       control?.addEventListener("change", () => {
         let target = this.settings;
         path.slice(0, -1).forEach((key) => (target = target[key]));
-        target[path[path.length - 1]] =
-          control.type === "checkbox" ? control.checked : control.value;
+        target[path[path.length - 1]] = control.type === "checkbox" ? control.checked : control.value;
         this.saveSettings();
         if (id === "setting-language") {
           this.showSettings();
@@ -614,9 +625,7 @@ export default class AppController {
     });
     Object.entries(this.settings.notifications.events).forEach(
       ([key, value]) => {
-        const control = document.getElementById(
-          `alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-        );
+        const control = document.getElementById(`alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`);
         if (!control) return;
         control.addEventListener("change", () => {
           this.settings.notifications.events[key] = control.checked;
@@ -628,57 +637,38 @@ export default class AppController {
     document.getElementById("preview-sound")?.addEventListener("click", () => {
       const audio = new Audio(this.settings.notifications.soundFile);
       audio.volume = 0.45;
-      audio
-        .play()
-        .catch(() =>
-          this.showToast("El navegador ha bloqueado la reproducción de audio."),
-        );
+      audio.play().catch(() => this.showToast("El navegador ha bloqueado la reproducción de audio."));
     });
-    document
-      .getElementById("request-notifications")
-      ?.addEventListener("click", async () => {
+    document.getElementById("request-notifications")?.addEventListener("click", async () => {
         if (!("Notification" in window))
           return this.showToast("Este navegador no admite notificaciones.");
         const permission = await Notification.requestPermission();
-        const status = document.getElementById(
-          "notification-permission-status",
-        );
+        const status = document.getElementById("notification-permission-status",);
         if (status) status.textContent = `Permiso del navegador: ${permission}`;
-        this.showToast(
-          permission === "granted"
-            ? "Notificaciones permitidas."
-            : "No se ha concedido el permiso.",
-        );
+        this.showToast(permission === "granted" ? "Notificaciones permitidas." : "No se ha concedido el permiso.");
       });
-    document
-      .getElementById("test-camera")
-      ?.addEventListener("click", async () => {
-        const status = document.getElementById("privacy-permission-status");
-        if (!this.settings.privacy.camera) {
-          if (status)
-            status.textContent =
-              "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
-          return;
-        }
-        if (!navigator.mediaDevices?.getUserMedia) {
-          if (status)
-            status.textContent =
-              "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
-          return;
-        }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-          });
-          stream.getTracks().forEach((track) => track.stop());
-          if (status)
-            status.textContent =
-              "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
-        } catch (error) {
-          if (status)
-            status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
-        }
-      });
+    document.getElementById("test-camera")?.addEventListener("click", async () => {
+      const status = document.getElementById("privacy-permission-status");
+      if (!this.settings.privacy.camera) {
+        if (status)
+          status.textContent = "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (status)
+          status.textContent = "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((track) => track.stop());
+        if (status)
+          status.textContent = "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
+      } catch (error) {
+        if (status)
+          status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
+      }
+    });
     document.getElementById("test-location")?.addEventListener("click", () => {
       const status = document.getElementById("privacy-permission-status");
       if (!navigator.geolocation) {
@@ -689,8 +679,7 @@ export default class AppController {
       navigator.geolocation.getCurrentPosition(
         () => {
           if (status)
-            status.textContent =
-              "Permiso de ubicación concedido. No se ha guardado tu posición.";
+            status.textContent = "Permiso de ubicación concedido. No se ha guardado tu posición.";
         },
         (error) => {
           if (status)
@@ -699,43 +688,28 @@ export default class AppController {
         { enableHighAccuracy: false, timeout: 8000 },
       );
     });
-    document
-      .getElementById("share-contact-info")
-      ?.addEventListener("click", async () => {
-        try {
-          const contacts = await navigator.contacts.select(["name", "email"], {
-            multiple: false,
-          });
-          this.showToast(
-            contacts.length
-              ? "Contacto seleccionado. Todavía no se ha compartido ningún dato."
-              : "No se seleccionó ningún contacto.",
-          );
-        } catch {
-          this.showToast("No se pudo abrir el selector de contactos.");
-        }
-      });
+    document.getElementById("share-contact-info")?.addEventListener("click", async () => {
+      try {
+        const contacts = await navigator.contacts.select(["name", "email"], { multiple: false });
+        this.showToast(contacts.length ? "Contacto seleccionado. Todavía no se ha compartido ningún dato." : "No se seleccionó ningún contacto.");
+      } catch {
+        this.showToast("No se pudo abrir el selector de contactos.");
+      }
+    });
     document.getElementById("clear-history")?.addEventListener("click", () => {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
       this.showToast("Historial de consultas borrado.");
     });
-    document
-      .getElementById("clear-cache")
-      ?.addEventListener("click", async () => {
-        if (!("caches" in window))
-          return this.showToast(
-            "La caché no está disponible en este navegador.",
-          );
-        const keys = await caches.keys();
-        await Promise.all(
-          keys
-            .filter((key) => key.startsWith("remotebook-"))
-            .map((key) => caches.delete(key)),
-        );
-        this.showToast(
-          "Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.",
-        );
-      });
+    document.getElementById("clear-cache")?.addEventListener("click", async () => {
+      if (!("caches" in window))
+        return this.showToast("La caché no está disponible en este navegador.");
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key.startsWith("remotebook-")).map((key) => caches.delete(key)));
+      this.showToast("Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.");
+    });
+    document.getElementById("open-audio-picker")?.addEventListener("click", () => {
+      this.openAudioPicker();
+    });
   }
 
   toggleGenre(genre) {
@@ -981,6 +955,19 @@ export default class AppController {
         });
       } catch {}
     }
+    
+    if (config.sound && config.soundEffectId) {
+  const effect = this.audioModel.getEffectById(
+    config.soundEffectId
+  );
+
+  if (effect) {
+    this.audioManager.play(effect.path, {
+      volume: 0.35,
+      loop: false,
+    });
+  }
+}
   }
 
   showToast(message) {

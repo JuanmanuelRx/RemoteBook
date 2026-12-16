@@ -26,7 +26,10 @@ export default class SettingsView {
           <div class="settings-brand"><img src="assets/images/remotebook-icono.png" alt=""><h1>Configuración</h1></div>
         </header>
         <main class="settings-content">
-          <section class="settings-intro"><h2>Personaliza RemoteBook</h2><p>Administra la apariencia, las alertas, la privacidad y el comportamiento de la aplicación.</p></section>
+          <section class="settings-intro">
+            <h2>Personaliza RemoteBook</h2>
+            <p>Administra la apariencia, las alertas, la privacidad y el comportamiento de la aplicación</p>
+          </section>
 
           ${section("🎨", "Apariencia y diseño", "Personaliza cómo se muestra la aplicación.", `
             ${select("setting-theme", "Tema", settings.appearance.theme, [["light","Claro · Azul y blanco"],["dark","Oscuro · Naranja y negro"]])}
@@ -44,8 +47,19 @@ export default class SettingsView {
               ${toggle("alert-limit", "Límite de 10 libros alcanzado", settings.notifications.events.limitReached)}
             </div>
             ${toggle("setting-sound", "Sonidos de aviso", settings.notifications.sound)}
-            ${select("setting-sound-file", "Sonido", settings.notifications.soundFile, [["assets/audio/myMind_acusticGuitar.mp3","Guitarra acústica"],["assets/audio/unusual_guitar.mp3","Guitarra suave"],["assets/audio/letMeGo.mp3","Let Me Go"],["assets/audio/callMe.mp3","Call Me"],["assets/audio/lewisCapaldi_emotionalPiano.mp3","Piano emocional"]])}
-            <div class="setting-actions"><button type="button" class="secondary-setting-button" id="preview-sound">▶ Escuchar sonido</button><button type="button" class="secondary-setting-button" id="request-notifications">Permitir notificaciones</button></div>
+
+            <div class="setting-actions">
+              <button type="button" class="secondary-setting-button" id="open-audio-picker">
+                🎵 Gestionar colección de audio
+              </button>
+              <button type="button" class="secondary-setting-button" id="request-notifications">
+                Permitir notificaciones
+              </button>
+            </div>
+            <p class="setting-note" id="selected-audio-status">
+              Selecciona tus canciones y efectos de sonido.
+            </p>
+
             <p class="setting-note" id="notification-permission-status">Permiso del navegador: ${capabilities.notification || "sin consultar"}</p>
             ${toggle("setting-vibration", "Vibración", settings.notifications.vibration, "Disponible en dispositivos y navegadores compatibles.")}
             <div class="settings-subgroup"><h3>No molestar</h3>

@@ -2532,3 +2532,455 @@ body.theme-dark .library-detail-screen .book-status-section h2 {
         font-size: 9px;
     }
 }
+
+
+/* =========================================
+   REGISTER VIEW
+========================================= */
+
+.register-page {
+  min-height: 100vh;
+  padding: 45px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+
+  background: var(--register-page-bg, #edf4fa);
+  color: var(--register-text, #26384b);
+}
+
+.register-card {
+  width: 100%;
+  max-width: 850px;
+  padding: 38px;
+  border-radius: 22px;
+
+  background: var(--register-card-bg, #ffffff);
+  box-shadow: 0 12px 40px rgba(30, 60, 90, 0.10);
+}
+
+/* CABECERA */
+
+.register-header {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.register-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+
+  color: var(--register-accent, #327db8);
+  text-decoration: none;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.register-logo img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.register-header h1 {
+  margin: 0 0 10px;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.register-header > p {
+  margin: 0;
+  color: var(--register-muted, #718096);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* SECCIONES */
+
+.register-section {
+  padding: 25px 0;
+  border-bottom: 1px solid var(--register-border, #e5eaf0);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.section-number {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  border-radius: 12px;
+  background: var(--register-accent-soft, #e4f1fb);
+  color: var(--register-accent, #327db8);
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.section-heading h2 {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.section-heading p {
+  margin: 0;
+  color: var(--register-muted, #718096);
+  font-size: 12px;
+}
+
+/* FOTO DE PERFIL */
+
+.profile-upload {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 5px 0 5px 10px;
+}
+
+.profile-preview {
+  width: 105px;
+  height: 105px;
+  flex-shrink: 0;
+  overflow: hidden;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  border: 3px solid var(--register-accent-soft, #e4f1fb);
+  border-radius: 50%;
+  background: var(--register-input-bg, #f7f9fc);
+}
+
+.profile-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-upload-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.profile-upload-info p {
+  margin: 0;
+  color: var(--register-muted, #718096);
+  font-size: 12px;
+}
+
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+
+  border: 1px solid var(--register-accent, #327db8);
+  border-radius: 9px;
+
+  color: var(--register-accent, #327db8);
+  background: transparent;
+
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.upload-button:hover {
+  background: var(--register-accent-soft, #e4f1fb);
+}
+
+.optional-label {
+  color: var(--register-muted, #718096);
+  font-size: 11px;
+}
+
+/* DISTRIBUCIÓN DE CAMPOS */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+}
+
+.form-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.form-group > label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.form-group > label span {
+  color: #dc704e;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+
+  border: 1px solid var(--register-input-border, #dce4ec);
+  border-radius: 9px;
+  outline: none;
+
+  background: var(--register-input-bg, #f7f9fc);
+  color: var(--register-text, #26384b);
+
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+  color: var(--register-placeholder, #9aa8b6);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: var(--register-accent, #327db8);
+  box-shadow: 0 0 0 3px var(--register-focus, rgba(50, 125, 184, 0.12));
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+.form-group small {
+  color: var(--register-muted, #718096);
+  font-size: 11px;
+}
+
+/* PREFERENCIAS */
+
+.preference-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.preference-option {
+  cursor: pointer;
+}
+
+.preference-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.preference-option span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+
+  border: 1px solid var(--register-input-border, #dce4ec);
+  border-radius: 9px;
+
+  background: var(--register-input-bg, #f7f9fc);
+  font-size: 13px;
+  transition: 0.2s ease;
+}
+
+.preference-option input:checked + span {
+  border-color: var(--register-accent, #327db8);
+  background: var(--register-accent-soft, #e4f1fb);
+}
+
+.preference-option input:focus-visible + span {
+  outline: 2px solid var(--register-accent, #327db8);
+  outline-offset: 3px;
+}
+
+/* PRIVACIDAD */
+
+.privacy-note {
+  margin: 17px 0 0;
+  padding: 12px;
+
+  border-radius: 9px;
+  background: var(--register-note-bg, #f0f6fb);
+  color: var(--register-muted, #718096);
+
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* CONSENTIMIENTO */
+
+.register-legal {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 25px 0;
+}
+
+.legal-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  color: var(--register-muted, #718096);
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.legal-option input {
+  margin-top: 3px;
+  accent-color: var(--register-accent, #327db8);
+  flex-shrink: 0;
+}
+
+.legal-option span span {
+  color: #dc704e;
+}
+
+/* BOTONES */
+
+.register-actions {
+  text-align: center;
+  padding-top: 5px;
+}
+
+.register-submit {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 10px;
+
+  background: var(--register-accent, #327db8);
+  color: #ffffff;
+
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.register-submit:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.register-actions p {
+  margin: 20px 0 0;
+  color: var(--register-muted, #718096);
+  font-size: 13px;
+}
+
+.register-actions a {
+  color: var(--register-accent, #327db8);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.register-actions a:hover {
+  text-decoration: underline;
+}
+
+/* MENSAJES */
+
+.register-message {
+  min-height: 18px;
+  margin: 12px 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* =========================================
+   TEMA OSCURO
+========================================= */
+
+body.theme-dark {
+  --register-page-bg: #17191c;
+  --register-card-bg: #222529;
+  --register-text: #f0f0f0;
+  --register-muted: #b4b8bd;
+
+  --register-accent: #ed984e;
+  --register-accent-soft: #443327;
+
+  --register-border: #393d42;
+  --register-input-bg: #2b2f34;
+  --register-input-border: #484e55;
+  --register-placeholder: #9299a1;
+
+  --register-note-bg: #302a25;
+  --register-focus: rgba(237, 152, 78, 0.15);
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 650px) {
+  .register-page {
+    padding: 15px 10px;
+  }
+
+  .register-card {
+    padding: 23px 17px;
+    border-radius: 15px;
+  }
+
+  .register-header h1 {
+    font-size: 24px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .full-width {
+    grid-column: auto;
+  }
+
+  .preference-options {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading h2 {
+    font-size: 15px;
+  }
+
+  .profile-preview {
+    width: 85px;
+    height: 85px;
+  }
+
+  .profile-upload {
+    gap: 15px;
+  }
+}
