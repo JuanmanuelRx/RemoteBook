@@ -709,7 +709,11 @@ export default class AppController {
     });
     document.getElementById("open-audio-picker")?.addEventListener("click", () => {
       this.openAudioPicker();
-    });
+    }); 
+  }
+
+  openAudioPicker() {
+    // Aquí conectaremos la ventana de selección de audio.
   }
 
   toggleGenre(genre) {
