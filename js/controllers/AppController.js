@@ -22,11 +22,44 @@ const BOOKS_STORAGE_KEY = "remotebook-books";
 const SETTINGS_STORAGE_KEY = "remotebook-settings";
 const HISTORY_STORAGE_KEY = "remotebook-history";
 // Usuario local de demostración
+
 const LOCAL_USER = {
-  name: "Usuario RemoteBook",
+  // Datos de acceso para pruebas locales
   email: "user123@gmail.com",
   password: "remotebook1",
+
+  // Datos que mostrará ProfileView
+  uid: "local-demo-user",
+  nickname: "lector123",
+  fullName: "Usuario de Demostración",
+  name: "Usuario de Demostración",
+
+  photoURL: "assets/images/default-avatar.png",
+
+  age: 22,
+  profession: "Estudiante",
+  bio: "Me encanta descubrir nuevas historias, leer novelas de fantasía y disfrutar del cine.",
+
+  country: "España",
+  province: "Madrid",
+  city: "Getafe",
+
+  contentTypes: ["libros", "peliculas", "series", "audiolibros"],
+
+  favoriteGenres: [
+    "Aventura",
+    "Ciencia ficción",
+    "Fantasía",
+    "Misterio",
+    "Thriller",
+  ],
+
+  musicGenres: ["Indie Pop", "Rock", "Pop Electrónico"],
+
+  newsletter: false,
+  createdAt: "2026-01-15T10:00:00.000Z",
 };
+
 const DEFAULT_SETTINGS = {
   appearance: { theme: "light", fontSize: "medium", language: "es" },
   notifications: {
@@ -465,6 +498,7 @@ export default class AppController {
       });
   }
 
+  /*
   showLogin() {
     this.loginView.render();
     const form = document.getElementById("login-form");
@@ -498,6 +532,57 @@ export default class AppController {
       // La autenticación real se conectará con Firebase.
       message.textContent =
         "La autenticación con Firebase todavía no está configurada.";
+    });
+  }
+  */
+
+  showLogin() {
+    this.loginView.render();
+    const form = document.getElementById("login-form");
+    const password = document.getElementById("login-password");
+    const toggle = document.getElementById("toggle-login-password");
+    const message = document.getElementById("login-message");
+    // Mostrar u ocultar contraseña.
+    toggle?.addEventListener("click", () => {
+      const visible = password.type === "password";
+
+      password.type = visible ? "text" : "password";
+      toggle.textContent = visible ? "Ocultar" : "Mostrar";
+
+      toggle.setAttribute("aria-pressed", String(visible));
+      toggle.setAttribute(
+        "aria-label",
+        visible ? "Ocultar contraseña" : "Mostrar contraseña",
+      );
+    });
+    // Ir al registro.
+    document.getElementById("go-to-register")?.addEventListener("click", () => {
+      this.navigate("register");
+    });
+    // Inicio de sesión local de demostración.
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = document
+        .getElementById("login-email")
+        .value.trim()
+        .toLowerCase();
+      const passwordValue = password.value;
+      if (!email || !passwordValue) {
+        message.textContent = "Completa todos los campos.";
+        return;
+      }
+      const validEmail = email === LOCAL_USER.email;
+      const validPassword = passwordValue === LOCAL_USER.password;
+      if (!validEmail || !validPassword) {
+        message.textContent = "Correo o contraseña incorrectos.";
+        return;
+      }
+      // No guardamos la contraseña dentro del usuario activo.
+      const { password: ignoredPassword, ...userData } = LOCAL_USER;
+      this.user = { ...userData };
+      this.isAuthenticated = true;
+      message.textContent = "";
+      this.navigate("home");
     });
   }
 
