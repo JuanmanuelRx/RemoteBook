@@ -1,20 +1,77 @@
-
 export default class RegisterView {
+  constructor() {
+    this.app = document.getElementById("app");
+  }
+
   render() {
-    return `
+    const genres = [
+      "Aventura",
+      "Autobiografía",
+      "Ciencia ficción",
+      "Clásicos",
+      "Crecimiento personal",
+      "Distopía",
+      "Drama",
+      "Ensayo",
+      "Fantasía",
+      "Filosofía",
+      "Misterio",
+      "Novela histórica",
+      "Novela negra",
+      "Novela posapocalíptica",
+      "Psicología",
+      "Romance",
+      "Suspense",
+      "Terror",
+      "Thriller"
+    ];
+
+    const musicGenres = [
+      "Balada",
+      "Hip Hop",
+      "Indie Pop",
+      "Pop Electrónico",
+      "Rock",
+      "Salsa"
+    ];
+
+    const genreOptions = genres.map(genre => `
+      <label class="preference-option">
+        <input
+          type="checkbox"
+          name="favoriteGenres"
+          value="${genre}"
+        >
+        <span>${genre}</span>
+      </label>
+    `).join("");
+
+    const musicOptions = musicGenres.map(genre => `
+      <label class="preference-option">
+        <input
+          type="checkbox"
+          name="musicGenres"
+          value="${genre}"
+        >
+        <span>${genre}</span>
+      </label>
+    `).join("");
+
+    this.app.innerHTML = `
       <main class="register-page">
         <section class="register-card">
 
           <header class="register-header">
-            <a href="#" class="register-logo">
+            <div class="register-logo">
               <img
                 src="assets/images/remotebook-icono.png"
                 alt="RemoteBook"
               >
               <span>RemoteBook</span>
-            </a>
+            </div>
 
             <h1>Crear una cuenta</h1>
+
             <p>
               Únete a RemoteBook y organiza tus libros,
               películas y series favoritas.
@@ -23,7 +80,7 @@ export default class RegisterView {
 
           <form id="register-form" class="register-form">
 
-            <!-- 1. FOTO DE PERFIL -->
+            <!-- 01. FOTO DE PERFIL -->
             <section class="register-section">
               <div class="section-heading">
                 <span class="section-number">01</span>
@@ -38,13 +95,16 @@ export default class RegisterView {
                   <img
                     id="profile-image-preview"
                     src="assets/images/default-avatar.png"
-                    alt="Vista previa de la foto de perfil"
+                    alt="Vista previa de la foto"
                   >
                 </div>
 
                 <div class="profile-upload-info">
-                  <label for="profile-image" class="upload-button">
-                    <span>Seleccionar imagen</span>
+                  <label
+                    for="profile-image"
+                    class="upload-button"
+                  >
+                    Seleccionar imagen
                   </label>
 
                   <input
@@ -61,7 +121,7 @@ export default class RegisterView {
               </div>
             </section>
 
-            <!-- 2. CUENTA -->
+            <!-- 02. CUENTA -->
             <section class="register-section">
               <div class="section-heading">
                 <span class="section-number">02</span>
@@ -75,8 +135,9 @@ export default class RegisterView {
 
                 <div class="form-group">
                   <label for="register-nickname">
-                    Nickname <span>*</span>
+                    Nickname *
                   </label>
+
                   <input
                     type="text"
                     id="register-nickname"
@@ -91,8 +152,9 @@ export default class RegisterView {
 
                 <div class="form-group">
                   <label for="register-email">
-                    Correo electrónico <span>*</span>
+                    Correo electrónico *
                   </label>
+
                   <input
                     type="email"
                     id="register-email"
@@ -105,23 +167,37 @@ export default class RegisterView {
 
                 <div class="form-group">
                   <label for="register-password">
-                    Contraseña <span>*</span>
+                    Contraseña *
                   </label>
-                  <input
-                    type="password"
-                    id="register-password"
-                    name="password"
-                    placeholder="Mínimo 8 caracteres"
-                    minlength="8"
-                    autocomplete="new-password"
-                    required
-                  >
+
+                  <div class="password-field">
+                    <input
+                      type="password"
+                      id="register-password"
+                      name="password"
+                      placeholder="Mínimo 8 caracteres"
+                      minlength="8"
+                      autocomplete="new-password"
+                      required
+                    >
+
+                    <button
+                      type="button"
+                      class="password-toggle"
+                      id="toggle-register-password"
+                      aria-label="Mostrar contraseña"
+                      aria-pressed="false"
+                    >
+                      Mostrar
+                    </button>
+                  </div>
                 </div>
 
                 <div class="form-group">
                   <label for="register-password-confirm">
-                    Confirmar contraseña <span>*</span>
+                    Confirmar contraseña *
                   </label>
+
                   <input
                     type="password"
                     id="register-password-confirm"
@@ -136,7 +212,7 @@ export default class RegisterView {
               </div>
             </section>
 
-            <!-- 3. INFORMACIÓN PERSONAL -->
+            <!-- 03. INFORMACIÓN PERSONAL -->
             <section class="register-section">
               <div class="section-heading">
                 <span class="section-number">03</span>
@@ -152,6 +228,7 @@ export default class RegisterView {
                   <label for="register-fullname">
                     Nombre completo
                   </label>
+
                   <input
                     type="text"
                     id="register-fullname"
@@ -164,13 +241,14 @@ export default class RegisterView {
 
                 <div class="form-group">
                   <label for="register-age">Edad</label>
+
                   <input
                     type="number"
                     id="register-age"
                     name="age"
-                    placeholder="Ej. 22"
                     min="13"
                     max="120"
+                    placeholder="Ej. 22"
                   >
                 </div>
 
@@ -178,6 +256,7 @@ export default class RegisterView {
                   <label for="register-profession">
                     Profesión u ocupación
                   </label>
+
                   <select
                     id="register-profession"
                     name="profession"
@@ -197,6 +276,7 @@ export default class RegisterView {
                   <label for="register-bio">
                     Descripción personal
                   </label>
+
                   <textarea
                     id="register-bio"
                     name="bio"
@@ -204,13 +284,14 @@ export default class RegisterView {
                     maxlength="300"
                     placeholder="Cuéntanos cuáles son tus intereses..."
                   ></textarea>
+
                   <small>Máximo 300 caracteres.</small>
                 </div>
 
               </div>
             </section>
 
-            <!-- 4. UBICACIÓN -->
+            <!-- 04. UBICACIÓN -->
             <section class="register-section">
               <div class="section-heading">
                 <span class="section-number">04</span>
@@ -237,6 +318,7 @@ export default class RegisterView {
                   <label for="register-province">
                     Provincia o región
                   </label>
+
                   <input
                     type="text"
                     id="register-province"
@@ -246,7 +328,10 @@ export default class RegisterView {
                 </div>
 
                 <div class="form-group full-width">
-                  <label for="register-city">Ciudad o localidad</label>
+                  <label for="register-city">
+                    Ciudad o localidad
+                  </label>
+
                   <input
                     type="text"
                     id="register-city"
@@ -258,19 +343,20 @@ export default class RegisterView {
               </div>
 
               <p class="privacy-note">
-                <span aria-hidden="true">🔒</span>
-                No solicitamos tu dirección exacta ni el número de tu
-                vivienda. Estos datos son opcionales.
+                🔒 No solicitamos tu dirección exacta ni el número
+                de tu vivienda. Estos datos son opcionales.
               </p>
             </section>
 
-            <!-- 5. PREFERENCIAS -->
+            <!-- 05. PREFERENCIAS -->
             <section class="register-section">
               <div class="section-heading">
                 <span class="section-number">05</span>
                 <div>
                   <h2>Tus preferencias</h2>
-                  <p>Selecciona el contenido que más te interesa.</p>
+                  <p>
+                    Personaliza las recomendaciones de RemoteBook.
+                  </p>
                 </div>
               </div>
 
@@ -301,30 +387,38 @@ export default class RegisterView {
               </div>
 
               <div class="form-group">
-                <label for="register-favorite-genre">
-                  Género favorito
-                </label>
-                <select
-                  id="register-favorite-genre"
-                  name="favoriteGenre"
-                >
-                  <option value="">Selecciona un género</option>
-                  <option value="aventura">Aventura</option>
-                  <option value="ciencia-ficcion">Ciencia ficción</option>
-                  <option value="fantasia">Fantasía</option>
-                  <option value="misterio">Misterio</option>
-                  <option value="novela-negra">Novela negra</option>
-                  <option value="romance">Romance</option>
-                  <option value="suspense">Suspense</option>
-                  <option value="terror">Terror</option>
-                  <option value="thriller">Thriller</option>
-                  <option value="otros">Otros</option>
-                </select>
+                <label>Géneros favoritos</label>
+                <small>
+                  Puedes seleccionar varios géneros.
+                </small>
+
+                <div class="preference-options">
+                  ${genreOptions}
+                </div>
               </div>
+
+              <div class="form-group">
+                <label>Preferencias musicales</label>
+                <small>
+                  Opcional. Se utilizarán para personalizar
+                  las recomendaciones musicales.
+                </small>
+
+                <div class="preference-options">
+                  ${musicOptions}
+                </div>
+              </div>
+
+              <p class="privacy-note">
+                Las preferencias musicales no seleccionan
+                automáticamente una canción de fondo.
+                Esa selección seguirá estando en Configuración.
+              </p>
             </section>
 
-            <!-- CONSENTIMIENTO -->
+            <!-- 06. CONSENTIMIENTO -->
             <section class="register-legal">
+
               <label class="legal-option">
                 <input
                   type="checkbox"
@@ -332,9 +426,10 @@ export default class RegisterView {
                   name="terms"
                   required
                 >
+
                 <span>
-                  He leído y acepto las condiciones de uso y la política
-                  de privacidad. <span>*</span>
+                  He leído y acepto las condiciones de uso y
+                  la política de privacidad. *
                 </span>
               </label>
 
@@ -344,11 +439,13 @@ export default class RegisterView {
                   id="register-news"
                   name="newsletter"
                 >
+
                 <span>
-                  Quiero recibir novedades y recomendaciones de RemoteBook.
-                  (Opcional)
+                  Quiero recibir novedades y recomendaciones
+                  de RemoteBook. (Opcional)
                 </span>
               </label>
+
             </section>
 
             <p
@@ -359,13 +456,19 @@ export default class RegisterView {
             ></p>
 
             <div class="register-actions">
-              <button type="submit" class="register-submit">
+              <button
+                type="submit"
+                class="register-submit"
+                id="register-submit"
+              >
                 Crear cuenta
               </button>
 
               <p>
                 ¿Ya tienes una cuenta?
-                <a href="#" id="go-to-login">Iniciar sesión</a>
+                <a href="#" id="go-to-login">
+                  Iniciar sesión
+                </a>
               </p>
             </div>
 

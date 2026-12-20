@@ -7,48 +7,105 @@ export default class LoginView {
     this.app.innerHTML = `
       <div class="login-screen">
         <main class="login-container">
+
           <header class="login-header">
-            <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="login-logo">
+            <img
+              src="assets/images/remotebook-icono.png"
+              alt="Logo RemoteBook"
+              class="login-logo"
+            >
             <h1>RemoteBook</h1>
             <p>Tu biblioteca, siempre contigo</p>
           </header>
+
           <section class="login-card">
             <div class="login-heading">
               <h2>Iniciar sesión</h2>
-              <p>Accede a tu espacio personal y consulta tu biblioteca.</p>
+              <p>
+                Accede a tu espacio personal y consulta
+                tu biblioteca.
+              </p>
             </div>
+
             <form id="login-form">
+
               <div class="login-group">
-                <label for="login-email">Correo electrónico</label>
+                <label for="login-email">
+                  Correo electrónico
+                </label>
+
                 <input
                   type="email"
                   id="login-email"
+                  name="email"
                   placeholder="usuario@correo.com"
                   autocomplete="username"
                   required
                 >
               </div>
+
               <div class="login-group">
-                <label for="login-password">Contraseña</label>
-                <input
-                  type="password"
-                  id="login-password"
-                  placeholder="Introduce tu contraseña"
-                  autocomplete="current-password"
-                  required
-                >
+                <label for="login-password">
+                  Contraseña
+                </label>
+
+                <div class="password-field">
+                  <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    placeholder="Introduce tu contraseña"
+                    autocomplete="current-password"
+                    required
+                  >
+
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    id="toggle-login-password"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                  >
+                    Mostrar
+                  </button>
+                </div>
               </div>
-              <button type="submit" class="login-button">
+
+              <button
+                type="submit"
+                class="login-button"
+                id="login-submit"
+              >
                 Iniciar sesión
               </button>
-              <p id="login-message" class="login-message" aria-live="polite"></p>
+
+              <p
+                id="login-message"
+                class="login-message"
+                role="status"
+                aria-live="polite"
+              ></p>
             </form>
+
+            <div class="login-register">
+              <p>¿Todavía no tienes una cuenta?</p>
+
+              <button
+                type="button"
+                id="go-to-register"
+              >
+                Registrar como usuario
+              </button>
+            </div>
           </section>
+
           <footer class="login-footer">
             <p>© 2026 RemoteBook</p>
           </footer>
+
         </main>
       </div>
     `;
   }
 }
+

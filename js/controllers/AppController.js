@@ -4,6 +4,7 @@ import LibraryView from "../views/LibraryView.js";
 import CollectionView from "../views/CollectionView.js";
 import AddBookView from "../views/AddBookView.js";
 import LoginView from "../views/LoginView.js";
+import RegisterView from "../views/RegisterView.js";
 import ProfileView from "../views/ProfileView.js";
 import SettingsView from "../views/SettingsView.js";
 import AudioPickerView from "../views/AudioPickerView.js";
@@ -79,6 +80,7 @@ export default class AppController {
     this.collectionView = new CollectionView();
     this.addBookView = new AddBookView();
     this.loginView = new LoginView();
+    this.registerView = new RegisterView();
     this.profileView = new ProfileView();
     this.settingsView = new SettingsView();
     this.audioPickerView = new AudioPickerView();
@@ -89,10 +91,11 @@ export default class AppController {
     this.audioManager = new AudioManager();
     this.audioStorage = new AudioStorage();
 
-    this.user = {
+    /*{
       name: LOCAL_USER.name,
       email: LOCAL_USER.email,
-    };
+    }*/
+    this.user = null;
     // Estado de autenticación
     this.isAuthenticated = false;
 
@@ -116,7 +119,10 @@ export default class AppController {
   }
 
   navigate(view, params = {}) {
-    if (!this.isAuthenticated && !["splash", "login"].includes(view)) {
+    if (
+      !this.isAuthenticated &&
+      !["splash", "login", "register"].includes(view)
+    ) {
       view = "login";
     }
     switch (view) {
@@ -125,6 +131,9 @@ export default class AppController {
         break;
       case "login":
         this.showLogin();
+        break;
+      case "register":
+        this.showRegister();
         break;
       case "home":
         this.showHome(params);
@@ -458,30 +467,137 @@ export default class AppController {
 
   showLogin() {
     this.loginView.render();
-    const loginForm = document.getElementById("login-form");
-    const loginMessage = document.getElementById("login-message");
-    loginForm?.addEventListener("submit", (event) => {
+    const form = document.getElementById("login-form");
+    const password = document.getElementById("login-password");
+    const toggle = document.getElementById("toggle-login-password");
+    const message = document.getElementById("login-message");
+    toggle?.addEventListener("click", () => {
+      const visible = password.type === "password";
+      password.type = visible ? "text" : "password";
+      toggle.textContent = visible ? "Ocultar" : "Mostrar";
+      toggle.setAttribute("aria-pressed", String(visible));
+      toggle.setAttribute(
+        "aria-label",
+        visible ? "Ocultar contraseña" : "Mostrar contraseña",
+      );
+    });
+    document.getElementById("go-to-register")?.addEventListener("click", () => {
+      this.navigate("register");
+    });
+    form?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const email = document
         .getElementById("login-email")
         .value.trim()
         .toLowerCase();
-      const password = document.getElementById("login-password").value;
-      // Comprobar que los datos coinciden con el usuario local
-      if (email !== LOCAL_USER.email || password !== LOCAL_USER.password) {
-        loginMessage.textContent =
-          "El correo electrónico o la contraseña no son correctos.";
-        loginMessage.style.color = "#dc3545";
+      const passwordValue = password.value;
+      if (!email || !passwordValue) {
+        message.textContent = "Completa todos los campos.";
         return;
       }
-      // Inicio de sesión correcto
-      this.user = {
-        name: LOCAL_USER.name,
-        email: LOCAL_USER.email,
+      // La autenticación real se conectará con Firebase.
+      message.textContent =
+        "La autenticación con Firebase todavía no está configurada.";
+    });
+  }
+
+  showRegister() {
+    this.registerView.render();
+    const form = document.getElementById("register-form");
+    const message = document.getElementById("register-message");
+    const password = document.getElementById("register-password");
+    const passwordConfirm = document.getElementById(
+      "register-password-confirm",
+    );
+    const toggle = document.getElementById("toggle-register-password");
+    // Volver al Login.
+    document
+      .getElementById("go-to-login")
+      ?.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.navigate("login");
+      });
+
+    // Mostrar u ocultar contraseña.
+    toggle?.addEventListener("click", () => {
+      const visible = password.type === "password";
+
+      password.type = visible ? "text" : "password";
+      toggle.textContent = visible ? "Ocultar" : "Mostrar";
+      toggle.setAttribute("aria-pressed", String(visible));
+    });
+
+    // Vista previa de la fotografía.
+    const imageInput = document.getElementById("profile-image");
+    const imagePreview = document.getElementById("profile-image-preview");
+    imageInput?.addEventListener("change", () => {
+      const file = imageInput.files[0];
+      if (!file) return;
+      const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        message.textContent = "Selecciona una imagen PNG, JPG o WebP.";
+        imageInput.value = "";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        message.textContent = "La imagen no puede superar los 5 MB.";
+        imageInput.value = "";
+        return;
+      }
+      imagePreview.src = URL.createObjectURL(file);
+      message.textContent = "";
+    });
+
+    // Validación del formulario.
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const passwordValue = password.value;
+      const confirmation = passwordConfirm.value;
+      if (passwordValue.length < 8) {
+        message.textContent = "La contraseña debe tener al menos 8 caracteres.";
+        return;
+      }
+      if (passwordValue !== confirmation) {
+        message.textContent = "Las contraseñas no coinciden.";
+        passwordConfirm.focus();
+        return;
+      }
+      const email = document.getElementById("register-email").value.trim();
+      if (!email) {
+        message.textContent = "Introduce un correo electrónico válido.";
+        return;
+      }
+      const imageFile = imageInput.files[0];
+      if (imageFile && imageFile.size > 5 * 1024 * 1024) {
+        message.textContent = "La imagen no puede superar los 5 MB.";
+        return;
+      }
+      // Preparar los datos para el futuro registro de Firebase.
+      const registrationData = {
+        nickname: document.getElementById("register-nickname").value.trim(),
+        email: email.toLowerCase(),
+        fullName: document.getElementById("register-fullname").value.trim(),
+        age: document.getElementById("register-age").value,
+        profession: document.getElementById("register-profession").value,
+        bio: document.getElementById("register-bio").value.trim(),
+        country: document.getElementById("register-country").value.trim(),
+        province: document.getElementById("register-province").value.trim(),
+        city: document.getElementById("register-city").value.trim(),
+        contentTypes: Array.from(
+          document.querySelectorAll('input[name="contentTypes"]:checked'),
+        ).map((input) => input.value),
+        favoriteGenres: Array.from(
+          document.querySelectorAll('input[name="favoriteGenres"]:checked'),
+        ).map((input) => input.value),
+        musicGenres: Array.from(
+          document.querySelectorAll('input[name="musicGenres"]:checked'),
+        ).map((input) => input.value),
+        newsletter: document.getElementById("register-news").checked,
+        profileImage: imageFile || null,
       };
-      this.isAuthenticated = true;
-      // Entrar en la aplicación
-      this.showHome();
+      console.log("Datos preparados para Firebase:", registrationData);
+      message.textContent =
+        "El formulario está validado. Falta conectar el registro con Firebase.";
     });
   }
 
@@ -511,8 +627,9 @@ export default class AppController {
       });
     // Cerrar sesión
     document.getElementById("logout-button")?.addEventListener("click", () => {
+      this.user = null;
       this.isAuthenticated = false;
-      this.showLogin();
+      this.navigate("login");
     });
   }
 
@@ -1264,49 +1381,39 @@ export default class AppController {
         : current >= start || current < end;
   }
 
-  
-notify(event, title, message) {
-  const config = this.settings.notifications;
-  if (
-    !config.enabled ||
-    !config.events[event] ||
-    this.isDoNotDisturb()
-  ) {
-    return;
-  }
-  this.showToast(message);
-  // Reproducir únicamente el efecto seleccionado.
-  if (config.sound) {
-    const effectId =
-      this.settings.audio.soundEffectId ||
-      config.soundEffectId;
-    const effect = this.audioModel.getEffectById(effectId);
-    if (effect) {
-      this.audioManager.playEffect(effect.path, {
-        volume: 0.35,
-        loop: false,
-        restart: true,
-      });
+  notify(event, title, message) {
+    const config = this.settings.notifications;
+    if (!config.enabled || !config.events[event] || this.isDoNotDisturb()) {
+      return;
+    }
+    this.showToast(message);
+    // Reproducir únicamente el efecto seleccionado.
+    if (config.sound) {
+      const effectId =
+        this.settings.audio.soundEffectId || config.soundEffectId;
+      const effect = this.audioModel.getEffectById(effectId);
+      if (effect) {
+        this.audioManager.playEffect(effect.path, {
+          volume: 0.35,
+          loop: false,
+          restart: true,
+        });
+      }
+    }
+    if (config.vibration && navigator.vibrate) {
+      navigator.vibrate([120, 60, 120]);
+    }
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(title, {
+          body: message,
+          icon: "assets/images/remotebook-icono.png",
+        });
+      } catch (error) {
+        console.warn("No se pudo mostrar la notificación:", error);
+      }
     }
   }
-  if (config.vibration && navigator.vibrate) {
-    navigator.vibrate([120, 60, 120]);
-  }
-  if (
-    "Notification" in window &&
-    Notification.permission === "granted"
-  ) {
-    try {
-      new Notification(title, {
-        body: message,
-        icon: "assets/images/remotebook-icono.png",
-      });
-    } catch (error) {
-      console.warn("No se pudo mostrar la notificación:", error);
-    }
-  }
-}
-
 
   showToast(message) {
     document.querySelector(".remotebook-toast")?.remove();
