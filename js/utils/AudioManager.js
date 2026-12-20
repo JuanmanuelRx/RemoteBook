@@ -1,4 +1,3 @@
-
 export default class AudioManager {
   constructor() {
     // Canal independiente para música de fondo.
@@ -14,6 +13,7 @@ export default class AudioManager {
     this.effectAudio.volume = 0.35;
 
     this.previewTimer = null;
+    this.musicPreviewTimer = null;
     this.currentMusicPath = null;
     this.currentEffectPath = null;
 
@@ -48,11 +48,10 @@ export default class AudioManager {
     } = options;
 
     try {
+      this.clearMusicPreviewTimer();
       const sameTrack = this.currentMusicPath === source;
-
       this.musicAudio.volume = this.normalizeVolume(volume);
       this.musicAudio.loop = Boolean(loop);
-
       if (!sameTrack || restart) {
         this.musicAudio.pause();
         this.musicAudio.src = source;
@@ -65,6 +64,31 @@ export default class AudioManager {
     } catch (error) {
       console.error("Error al reproducir la música:", error);
       return false;
+    }
+  }
+
+  async previewMusic(source, options = {}) {
+    const played = await this.playMusic(source, {
+      ...options,
+      loop: false,
+      restart: true,
+    });
+
+    if (!played) return false;
+
+    this.clearMusicPreviewTimer();
+
+    this.musicPreviewTimer = setTimeout(() => {
+      this.stopMusic();
+    }, 8000);
+
+    return true;
+  }
+
+  clearMusicPreviewTimer() {
+    if (this.musicPreviewTimer !== null) {
+      clearTimeout(this.musicPreviewTimer);
+      this.musicPreviewTimer = null;
     }
   }
 
@@ -88,6 +112,7 @@ export default class AudioManager {
 
   // Detiene la música y reinicia su posición.
   stopMusic() {
+    this.clearMusicPreviewTimer();
     this.musicAudio.pause();
     this.musicAudio.currentTime = 0;
   }
@@ -109,11 +134,7 @@ export default class AudioManager {
       return false;
     }
 
-    const {
-      volume = 0.35,
-      loop = false,
-      restart = true,
-    } = options;
+    const { volume = 0.35, loop = false, restart = true } = options;
 
     try {
       this.clearPreviewTimer();

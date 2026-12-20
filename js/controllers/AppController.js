@@ -6,10 +6,14 @@ import AddBookView from "../views/AddBookView.js";
 import LoginView from "../views/LoginView.js";
 import ProfileView from "../views/ProfileView.js";
 import SettingsView from "../views/SettingsView.js";
-import AudioModel from "../models/AudioModel.js";
 import AudioPickerView from "../views/AudioPickerView.js";
+
+import AudioModel from "../models/AudioModel.js";
+import SettingsModel from "../models/SettingsModel.js";
+
 import AudioManager from "../utils/AudioManager.js";
 import AudioStorage from "../utils/AudioStorage.js";
+
 import { initialBooks } from "../data/catalog.js";
 
 const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
@@ -77,8 +81,11 @@ export default class AppController {
     this.loginView = new LoginView();
     this.profileView = new ProfileView();
     this.settingsView = new SettingsView();
-    this.audioModel = new AudioModel();
     this.audioPickerView = new AudioPickerView();
+
+    this.audioModel = new AudioModel();
+    this.settingsModel = new SettingsModel();
+
     this.audioManager = new AudioManager();
     this.audioStorage = new AudioStorage();
 
@@ -99,6 +106,8 @@ export default class AppController {
     this.currentView = null;
     this.currentParams = {};
     this.bindGlobalActions();
+    this.personalMusicTracks = [];
+    this.personalMusicUrl = null;
   }
 
   start() {
@@ -508,40 +517,15 @@ export default class AppController {
   }
 
   loadSettings() {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem(SETTINGS_STORAGE_KEY) || "null",
-      );
-      if (!saved) return structuredClone(DEFAULT_SETTINGS);
-      return {
-        ...structuredClone(DEFAULT_SETTINGS),
-        ...saved,
-        appearance: { ...DEFAULT_SETTINGS.appearance, ...saved.appearance },
-        notifications: {
-          ...DEFAULT_SETTINGS.notifications,
-          ...saved.notifications,
-          events: {
-            ...DEFAULT_SETTINGS.notifications.events,
-            ...saved.notifications?.events,
-          },
-          dnd: {
-            ...DEFAULT_SETTINGS.notifications.dnd,
-            ...saved.notifications?.dnd,
-          },
-        },
-        privacy: { ...DEFAULT_SETTINGS.privacy, ...saved.privacy },
-        performance: { ...DEFAULT_SETTINGS.performance, ...saved.performance },
-        behavior: { ...DEFAULT_SETTINGS.behavior, ...saved.behavior },
-      };
-    } catch (error) {
-      console.warn("No se pudo recuperar la configuración:", error);
-      return structuredClone(DEFAULT_SETTINGS);
-    }
+    return this.settingsModel.load();
   }
 
   saveSettings() {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
-    this.applySettings();
+    const saved = this.settingsModel.save(this.settings);
+    if (saved) {
+      this.applySettings();
+    }
+    return saved;
   }
 
   applySettings() {
@@ -550,10 +534,14 @@ export default class AppController {
     document.body.classList.toggle("theme-dark", isDark);
     document.body.classList.toggle("theme-light", !isDark);
     // Mantener también el atributo data-theme.
-    document.documentElement.dataset.theme = this.settings.appearance.theme === isDark  ? "dark" : "light";
-    document.documentElement.dataset.language = this.settings.appearance.language;
+    document.documentElement.dataset.theme =
+      this.settings.appearance.theme === isDark ? "dark" : "light";
+    document.documentElement.dataset.language =
+      this.settings.appearance.language;
     document.documentElement.lang = this.settings.appearance.language;
-    const themeColor = document.querySelector('meta[name="theme-color"]') || document.createElement("meta");
+    const themeColor =
+      document.querySelector('meta[name="theme-color"]') ||
+      document.createElement("meta");
     themeColor.name = "theme-color";
     themeColor.content =
       this.settings.appearance.theme === "dark" ? "#171a1d" : "#0879ed";
@@ -575,14 +563,17 @@ export default class AppController {
   }
 
   showSettings() {
-    const notificationStatus = "Notification" in window ? Notification.permission : "no compatible";
+    const notificationStatus =
+      "Notification" in window ? Notification.permission : "no compatible";
     const contactsAvailable = Boolean(navigator.contacts?.select);
     this.settingsView.render(this.settings, {
       notification: notificationStatus,
       contacts: contactsAvailable,
     });
     this.translateCurrentView();
-    document.getElementById("settings-back")?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("settings-back")
+      ?.addEventListener("click", () => this.showHome());
     const simpleBindings = {
       "setting-theme": ["appearance", "theme"],
       "setting-font": ["appearance", "fontSize"],
@@ -612,7 +603,8 @@ export default class AppController {
       control?.addEventListener("change", () => {
         let target = this.settings;
         path.slice(0, -1).forEach((key) => (target = target[key]));
-        target[path[path.length - 1]] = control.type === "checkbox" ? control.checked : control.value;
+        target[path[path.length - 1]] =
+          control.type === "checkbox" ? control.checked : control.value;
         this.saveSettings();
         if (id === "setting-language") {
           this.showSettings();
@@ -625,7 +617,9 @@ export default class AppController {
     });
     Object.entries(this.settings.notifications.events).forEach(
       ([key, value]) => {
-        const control = document.getElementById(`alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`);
+        const control = document.getElementById(
+          `alert-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+        );
         if (!control) return;
         control.addEventListener("change", () => {
           this.settings.notifications.events[key] = control.checked;
@@ -637,38 +631,57 @@ export default class AppController {
     document.getElementById("preview-sound")?.addEventListener("click", () => {
       const audio = new Audio(this.settings.notifications.soundFile);
       audio.volume = 0.45;
-      audio.play().catch(() => this.showToast("El navegador ha bloqueado la reproducción de audio."));
+      audio
+        .play()
+        .catch(() =>
+          this.showToast("El navegador ha bloqueado la reproducción de audio."),
+        );
     });
-    document.getElementById("request-notifications")?.addEventListener("click", async () => {
+    document
+      .getElementById("request-notifications")
+      ?.addEventListener("click", async () => {
         if (!("Notification" in window))
           return this.showToast("Este navegador no admite notificaciones.");
         const permission = await Notification.requestPermission();
-        const status = document.getElementById("notification-permission-status",);
+        const status = document.getElementById(
+          "notification-permission-status",
+        );
         if (status) status.textContent = `Permiso del navegador: ${permission}`;
-        this.showToast(permission === "granted" ? "Notificaciones permitidas." : "No se ha concedido el permiso.");
+        this.showToast(
+          permission === "granted"
+            ? "Notificaciones permitidas."
+            : "No se ha concedido el permiso.",
+        );
       });
-    document.getElementById("test-camera")?.addEventListener("click", async () => {
-      const status = document.getElementById("privacy-permission-status");
-      if (!this.settings.privacy.camera) {
-        if (status)
-          status.textContent = "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        if (status)
-          status.textContent = "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        stream.getTracks().forEach((track) => track.stop());
-        if (status)
-          status.textContent = "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
-      } catch (error) {
-        if (status)
-          status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
-      }
-    });
+    document
+      .getElementById("test-camera")
+      ?.addEventListener("click", async () => {
+        const status = document.getElementById("privacy-permission-status");
+        if (!this.settings.privacy.camera) {
+          if (status)
+            status.textContent =
+              "Activa primero «Permitir uso de cámara» para comprobar el permiso.";
+          return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          if (status)
+            status.textContent =
+              "La cámara requiere un navegador compatible y un contexto seguro (HTTPS o localhost).";
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          stream.getTracks().forEach((track) => track.stop());
+          if (status)
+            status.textContent =
+              "Permiso de cámara concedido. La cámara se ha cerrado y no se ha tomado ninguna foto.";
+        } catch (error) {
+          if (status)
+            status.textContent = `No se pudo acceder a la cámara: ${error.message}`;
+        }
+      });
     document.getElementById("test-location")?.addEventListener("click", () => {
       const status = document.getElementById("privacy-permission-status");
       if (!navigator.geolocation) {
@@ -679,7 +692,8 @@ export default class AppController {
       navigator.geolocation.getCurrentPosition(
         () => {
           if (status)
-            status.textContent = "Permiso de ubicación concedido. No se ha guardado tu posición.";
+            status.textContent =
+              "Permiso de ubicación concedido. No se ha guardado tu posición.";
         },
         (error) => {
           if (status)
@@ -688,32 +702,343 @@ export default class AppController {
         { enableHighAccuracy: false, timeout: 8000 },
       );
     });
-    document.getElementById("share-contact-info")?.addEventListener("click", async () => {
-      try {
-        const contacts = await navigator.contacts.select(["name", "email"], { multiple: false });
-        this.showToast(contacts.length ? "Contacto seleccionado. Todavía no se ha compartido ningún dato." : "No se seleccionó ningún contacto.");
-      } catch {
-        this.showToast("No se pudo abrir el selector de contactos.");
-      }
-    });
+    document
+      .getElementById("share-contact-info")
+      ?.addEventListener("click", async () => {
+        try {
+          const contacts = await navigator.contacts.select(["name", "email"], {
+            multiple: false,
+          });
+          this.showToast(
+            contacts.length
+              ? "Contacto seleccionado. Todavía no se ha compartido ningún dato."
+              : "No se seleccionó ningún contacto.",
+          );
+        } catch {
+          this.showToast("No se pudo abrir el selector de contactos.");
+        }
+      });
     document.getElementById("clear-history")?.addEventListener("click", () => {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
       this.showToast("Historial de consultas borrado.");
     });
-    document.getElementById("clear-cache")?.addEventListener("click", async () => {
-      if (!("caches" in window))
-        return this.showToast("La caché no está disponible en este navegador.");
-      const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key.startsWith("remotebook-")).map((key) => caches.delete(key)));
-      this.showToast("Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.");
-    });
-    document.getElementById("open-audio-picker")?.addEventListener("click", () => {
-      this.openAudioPicker();
-    }); 
+    document
+      .getElementById("clear-cache")
+      ?.addEventListener("click", async () => {
+        if (!("caches" in window))
+          return this.showToast(
+            "La caché no está disponible en este navegador.",
+          );
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((key) => key.startsWith("remotebook-"))
+            .map((key) => caches.delete(key)),
+        );
+        this.showToast(
+          "Caché de RemoteBook limpiada. La aplicación volverá a guardar los recursos al navegar.",
+        );
+      });
+    document
+      .getElementById("open-audio-picker")
+      ?.addEventListener("click", () => {
+        this.openAudioPicker();
+      });
   }
 
-  openAudioPicker() {
-    // Aquí conectaremos la ventana de selección de audio.
+  async openAudioPicker() {
+    try {
+      this.personalMusicTracks = await this.audioStorage.getAllTracks();
+    } catch (error) {
+      console.error("No se pudo cargar la música personal:", error);
+      this.personalMusicTracks = [];
+    }
+
+    this.renderAudioPicker();
+  }
+
+  renderAudioPicker() {
+    this.audioPickerView.render({
+      music: this.audioModel.getAllMusic(),
+      effects: this.audioModel.getAllEffects(),
+      personalTracks: this.personalMusicTracks,
+      settings: this.settings,
+    });
+
+    const overlay = document.getElementById("audio-picker-overlay");
+    if (!overlay) return;
+
+    // Cambiar de pestaña.
+    overlay.querySelectorAll("[data-audio-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.audioPickerView.activeTab = button.dataset.audioTab;
+        this.renderAudioPicker();
+      });
+    });
+
+    // Filtrar por categoría.
+    overlay.querySelectorAll("[data-audio-category]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.audioPickerView.selectedCategory = button.dataset.audioCategory;
+        this.renderAudioPicker();
+      });
+    });
+
+    // Buscar canciones.
+    const search = overlay.querySelector("#audio-music-search");
+
+    search?.addEventListener("input", () => {
+      const cursor = search.selectionStart;
+      this.audioPickerView.searchText = search.value;
+      this.renderAudioPicker();
+
+      const newSearch = document.getElementById("audio-music-search");
+      newSearch?.focus();
+      newSearch?.setSelectionRange(cursor, cursor);
+    });
+
+    // Activar o desactivar música.
+    overlay
+      .querySelector("#audio-music-enabled")
+      ?.addEventListener("change", (event) => {
+        this.settings.audio.musicEnabled = event.target.checked;
+        this.saveSettings();
+        this.applyAudioSettings();
+      });
+
+    // Reproducción en bucle.
+    overlay
+      .querySelector("#audio-music-loop")
+      ?.addEventListener("change", (event) => {
+        this.settings.audio.loop = event.target.checked;
+        this.saveSettings();
+        this.audioManager.setMusicLoop(event.target.checked);
+      });
+
+    // Volumen de música.
+    overlay
+      .querySelector("#audio-music-volume")
+      ?.addEventListener("input", (event) => {
+        const volume = Number(event.target.value);
+
+        this.settings.audio.volume = volume;
+        this.audioManager.setMusicVolume(volume);
+
+        const output = overlay.querySelector("#audio-volume-value");
+        if (output) output.textContent = `${Math.round(volume * 100)}%`;
+
+        this.settingsModel.save(this.settings);
+      });
+
+    // Acciones de canciones, efectos y música personal.
+    overlay.querySelectorAll("[data-audio-action]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const action = button.dataset.audioAction;
+        const id = button.dataset.audioId;
+
+        try {
+          switch (action) {
+            case "close":
+              this.audioPickerView.close();
+              this.showSettings();
+              break;
+
+            case "preview-music":
+              await this.previewCatalogMusic(id);
+              break;
+
+            case "select-music":
+              this.selectCatalogMusic(id);
+              break;
+
+            case "preview-effect":
+              await this.previewAudioEffect(id);
+              break;
+
+            case "select-effect":
+              this.selectAudioEffect(id);
+              break;
+
+            case "preview-personal":
+              await this.previewPersonalMusic(id);
+              break;
+
+            case "select-personal":
+              await this.selectPersonalMusic(id);
+              break;
+
+            case "delete-personal":
+              await this.deletePersonalMusic(id);
+              break;
+          }
+        } catch (error) {
+          console.error("Error en la gestión del audio:", error);
+          this.showToast(error.message || "No se pudo completar la acción.");
+        }
+      });
+    });
+
+    // Importar archivos de audio personales.
+    overlay
+      .querySelector("#audio-personal-file")
+      ?.addEventListener("change", async (event) => {
+        const files = Array.from(event.target.files || []);
+
+        for (const file of files) {
+          try {
+            await this.audioStorage.addTrack(file);
+          } catch (error) {
+            this.showToast(error.message);
+          }
+        }
+
+        this.personalMusicTracks = await this.audioStorage.getAllTracks();
+        this.renderAudioPicker();
+      });
+  }
+
+  async previewCatalogMusic(id) {
+    const song = this.audioModel.getMusicById(id);
+    if (!song) return;
+
+    await this.audioManager.previewMusic(song.path, {
+      volume: this.settings.audio.volume,
+    });
+  }
+
+  selectCatalogMusic(id) {
+    const song = this.audioModel.getMusicById(id);
+    if (!song) return;
+
+    this.audioManager.stopMusic();
+
+    this.settings.audio.musicId = song.id;
+    this.settings.audio.personalMusicId = null;
+
+    this.saveSettings();
+    this.applyAudioSettings();
+    this.renderAudioPicker();
+
+    this.showToast(`Canción seleccionada: ${song.name}`);
+  }
+
+  async previewAudioEffect(id) {
+    const effect = this.audioModel.getEffectById(id);
+    if (!effect) return;
+
+    await this.audioManager.previewEffect(effect.path, {
+      volume: 0.35,
+    });
+  }
+
+  selectAudioEffect(id) {
+    const effect = this.audioModel.getEffectById(id);
+    if (!effect) return;
+
+    this.settings.audio.soundEffectId = effect.id;
+    this.settings.notifications.soundEffectId = effect.id;
+
+    this.saveSettings();
+    this.renderAudioPicker();
+
+    this.showToast(`Efecto seleccionado: ${effect.name}`);
+  }
+
+  async previewPersonalMusic(id) {
+    const track = await this.audioStorage.getTrackById(id);
+    if (!track?.blob) return;
+
+    this.releasePersonalMusicUrl();
+    this.personalMusicUrl = URL.createObjectURL(track.blob);
+
+    await this.audioManager.previewMusic(this.personalMusicUrl, {
+      volume: this.settings.audio.volume,
+    });
+  }
+
+  async selectPersonalMusic(id) {
+    const track = await this.audioStorage.getTrackById(id);
+    if (!track?.blob) return;
+
+    this.audioManager.stopMusic();
+    this.releasePersonalMusicUrl();
+
+    this.personalMusicUrl = URL.createObjectURL(track.blob);
+
+    this.settings.audio.musicId = null;
+    this.settings.audio.personalMusicId = track.id;
+
+    this.saveSettings();
+    this.applyAudioSettings();
+    this.renderAudioPicker();
+
+    this.showToast(`Música personal seleccionada: ${track.name}`);
+  }
+
+  async deletePersonalMusic(id) {
+    await this.audioStorage.deleteTrack(id);
+
+    if (this.settings.audio.personalMusicId === id) {
+      this.settings.audio.personalMusicId = null;
+      this.settings.audio.musicEnabled = false;
+      this.audioManager.stopMusic();
+      this.saveSettings();
+    }
+
+    this.personalMusicTracks = await this.audioStorage.getAllTracks();
+    this.renderAudioPicker();
+
+    this.showToast("Canción personal eliminada.");
+  }
+
+  releasePersonalMusicUrl() {
+    if (this.personalMusicUrl) {
+      URL.revokeObjectURL(this.personalMusicUrl);
+      this.personalMusicUrl = null;
+    }
+  }
+
+  async applyAudioSettings() {
+    const audio = this.settings.audio;
+
+    this.audioManager.setMusicVolume(audio.volume);
+    this.audioManager.setMusicLoop(audio.loop);
+
+    if (!audio.musicEnabled) {
+      this.audioManager.stopMusic();
+      return;
+    }
+
+    if (audio.personalMusicId) {
+      const track = await this.audioStorage.getTrackById(audio.personalMusicId);
+
+      if (!track?.blob) {
+        this.audioManager.stopMusic();
+        return;
+      }
+
+      this.releasePersonalMusicUrl();
+      this.personalMusicUrl = URL.createObjectURL(track.blob);
+
+      await this.audioManager.playMusic(this.personalMusicUrl, {
+        volume: audio.volume,
+        loop: audio.loop,
+      });
+
+      return;
+    }
+
+    const song = this.audioModel.getMusicById(audio.musicId);
+
+    if (!song) {
+      this.audioManager.stopMusic();
+      return;
+    }
+
+    await this.audioManager.playMusic(song.path, {
+      volume: audio.volume,
+      loop: audio.loop,
+    });
   }
 
   toggleGenre(genre) {
@@ -939,40 +1264,49 @@ export default class AppController {
         : current >= start || current < end;
   }
 
-  notify(event, title, message) {
-    const config = this.settings.notifications;
-    if (!config.enabled || !config.events[event] || this.isDoNotDisturb())
-      return;
-    this.showToast(message);
-    if (config.sound) {
-      const audio = new Audio(config.soundFile);
-      audio.volume = 0.35;
-      audio.play().catch(() => {});
+  
+notify(event, title, message) {
+  const config = this.settings.notifications;
+  if (
+    !config.enabled ||
+    !config.events[event] ||
+    this.isDoNotDisturb()
+  ) {
+    return;
+  }
+  this.showToast(message);
+  // Reproducir únicamente el efecto seleccionado.
+  if (config.sound) {
+    const effectId =
+      this.settings.audio.soundEffectId ||
+      config.soundEffectId;
+    const effect = this.audioModel.getEffectById(effectId);
+    if (effect) {
+      this.audioManager.playEffect(effect.path, {
+        volume: 0.35,
+        loop: false,
+        restart: true,
+      });
     }
-    if (config.vibration && navigator.vibrate)
-      navigator.vibrate([120, 60, 120]);
-    if ("Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification(title, {
-          body: message,
-          icon: "assets/images/remotebook-icono.png",
-        });
-      } catch {}
+  }
+  if (config.vibration && navigator.vibrate) {
+    navigator.vibrate([120, 60, 120]);
+  }
+  if (
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+    try {
+      new Notification(title, {
+        body: message,
+        icon: "assets/images/remotebook-icono.png",
+      });
+    } catch (error) {
+      console.warn("No se pudo mostrar la notificación:", error);
     }
-    
-    if (config.sound && config.soundEffectId) {
-  const effect = this.audioModel.getEffectById(
-    config.soundEffectId
-  );
-
-  if (effect) {
-    this.audioManager.play(effect.path, {
-      volume: 0.35,
-      loop: false,
-    });
   }
 }
-  }
+
 
   showToast(message) {
     document.querySelector(".remotebook-toast")?.remove();
