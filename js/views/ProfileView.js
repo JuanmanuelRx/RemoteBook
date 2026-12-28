@@ -169,7 +169,6 @@ export default class ProfileView {
               <span>›</span>
             </button>
           </section>
-
         </main>
       </div>
     `;
@@ -177,7 +176,6 @@ export default class ProfileView {
 
   renderDataItem(label, value) {
     if (!value) return "";
-
     return `
       <div class="profile-data-item">
         <span>${this.escapeHTML(label)}</span>

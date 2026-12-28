@@ -602,16 +602,13 @@ export default class AppController {
         event.preventDefault();
         this.navigate("login");
       });
-
     // Mostrar u ocultar contraseña.
     toggle?.addEventListener("click", () => {
       const visible = password.type === "password";
-
       password.type = visible ? "text" : "password";
       toggle.textContent = visible ? "Ocultar" : "Mostrar";
       toggle.setAttribute("aria-pressed", String(visible));
     });
-
     // Vista previa de la fotografía.
     const imageInput = document.getElementById("profile-image");
     const imagePreview = document.getElementById("profile-image-preview");
@@ -632,7 +629,6 @@ export default class AppController {
       imagePreview.src = URL.createObjectURL(file);
       message.textContent = "";
     });
-
     // Validación del formulario.
     form?.addEventListener("submit", (event) => {
       event.preventDefault();
