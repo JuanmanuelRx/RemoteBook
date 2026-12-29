@@ -15,6 +15,10 @@ import SettingsModel from "../models/SettingsModel.js";
 import AudioManager from "../utils/AudioManager.js";
 import AudioStorage from "../utils/AudioStorage.js";
 
+import AuthService from "../services/AuthService.js";
+import UserService from "../services/UserService.js";
+import StorageService from "../services/StorageService.js";
+
 import { initialBooks } from "../data/catalog.js";
 
 const COLLECTION_STORAGE_KEY = "remotebook-collection-ids";
@@ -124,6 +128,12 @@ export default class AppController {
     this.audioManager = new AudioManager();
     this.audioStorage = new AudioStorage();
 
+    this.authService = new AuthService();
+    this.userService = new UserService();
+    this.storageService = new StorageService();
+
+    this.authUnsubscribe = null;
+
     /*{
       name: LOCAL_USER.name,
       email: LOCAL_USER.email,
@@ -148,7 +158,34 @@ export default class AppController {
 
   start() {
     this.navigate("splash");
-    setTimeout(() => this.navigate("login"), 3000);
+    this.authUnsubscribe = this.authService.observeAuthState(
+      async (authUser) => {
+        try {
+          if (authUser) {
+            this.user = await this.userService.getCurrentUserProfile(authUser);
+            // Si el perfil todavía no existe, creamos uno básico.
+            if (!this.user) {
+              this.user = await this.userService.createUserProfile(authUser, {
+                nickname: authUser.displayName || "",
+                fullName: authUser.displayName || "",
+                email: authUser.email || "",
+              });
+            }
+            this.isAuthenticated = true;
+            this.navigate("home");
+          } else {
+            this.user = null;
+            this.isAuthenticated = false;
+            this.navigate("login");
+          }
+        } catch (error) {
+          console.error("Error recuperando la sesión:", error);
+          this.user = null;
+          this.isAuthenticated = false;
+          this.navigate("login");
+        }
+      },
+    );
   }
 
   navigate(view, params = {}) {
@@ -498,7 +535,6 @@ export default class AppController {
       });
   }
 
-  /*
   showLogin() {
     this.loginView.render();
     const form = document.getElementById("login-form");
@@ -510,79 +546,31 @@ export default class AppController {
       password.type = visible ? "text" : "password";
       toggle.textContent = visible ? "Ocultar" : "Mostrar";
       toggle.setAttribute("aria-pressed", String(visible));
-      toggle.setAttribute(
-        "aria-label",
-        visible ? "Ocultar contraseña" : "Mostrar contraseña",
-      );
     });
+
     document.getElementById("go-to-register")?.addEventListener("click", () => {
       this.navigate("register");
     });
+
     form?.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const email = document
-        .getElementById("login-email")
-        .value.trim()
-        .toLowerCase();
+      const email = document.getElementById("login-email").value.trim();
       const passwordValue = password.value;
       if (!email || !passwordValue) {
         message.textContent = "Completa todos los campos.";
         return;
       }
-      // La autenticación real se conectará con Firebase.
-      message.textContent =
-        "La autenticación con Firebase todavía no está configurada.";
-    });
-  }
-  */
-
-  showLogin() {
-    this.loginView.render();
-    const form = document.getElementById("login-form");
-    const password = document.getElementById("login-password");
-    const toggle = document.getElementById("toggle-login-password");
-    const message = document.getElementById("login-message");
-    // Mostrar u ocultar contraseña.
-    toggle?.addEventListener("click", () => {
-      const visible = password.type === "password";
-
-      password.type = visible ? "text" : "password";
-      toggle.textContent = visible ? "Ocultar" : "Mostrar";
-
-      toggle.setAttribute("aria-pressed", String(visible));
-      toggle.setAttribute(
-        "aria-label",
-        visible ? "Ocultar contraseña" : "Mostrar contraseña",
-      );
-    });
-    // Ir al registro.
-    document.getElementById("go-to-register")?.addEventListener("click", () => {
-      this.navigate("register");
-    });
-    // Inicio de sesión local de demostración.
-    form?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const email = document
-        .getElementById("login-email")
-        .value.trim()
-        .toLowerCase();
-      const passwordValue = password.value;
-      if (!email || !passwordValue) {
-        message.textContent = "Completa todos los campos.";
-        return;
+      const submit = document.getElementById("login-submit");
+      submit.disabled = true;
+      message.textContent = "Iniciando sesión...";
+      try {
+        await this.authService.loginWithEmail(email, passwordValue);
+        // El observador de Firebase abrirá HomeView.
+      } catch (error) {
+        message.textContent = this.authService.getErrorMessage(error);
+      } finally {
+        submit.disabled = false;
       }
-      const validEmail = email === LOCAL_USER.email;
-      const validPassword = passwordValue === LOCAL_USER.password;
-      if (!validEmail || !validPassword) {
-        message.textContent = "Correo o contraseña incorrectos.";
-        return;
-      }
-      // No guardamos la contraseña dentro del usuario activo.
-      const { password: ignoredPassword, ...userData } = LOCAL_USER;
-      this.user = { ...userData };
-      this.isAuthenticated = true;
-      message.textContent = "";
-      this.navigate("home");
     });
   }
 
@@ -591,94 +579,135 @@ export default class AppController {
     const form = document.getElementById("register-form");
     const message = document.getElementById("register-message");
     const password = document.getElementById("register-password");
-    const passwordConfirm = document.getElementById(
-      "register-password-confirm",
-    );
+    const passwordConfirm = document.getElementById("register-password-confirm");
     const toggle = document.getElementById("toggle-register-password");
-    // Volver al Login.
-    document
-      .getElementById("go-to-login")
-      ?.addEventListener("click", (event) => {
-        event.preventDefault();
-        this.navigate("login");
-      });
-    // Mostrar u ocultar contraseña.
+    const imageInput = document.getElementById("profile-image");
+    const imagePreview = document.getElementById("profile-image-preview");
+
+    document.getElementById("go-to-login")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      this.navigate("login");
+    });
     toggle?.addEventListener("click", () => {
       const visible = password.type === "password";
       password.type = visible ? "text" : "password";
       toggle.textContent = visible ? "Ocultar" : "Mostrar";
       toggle.setAttribute("aria-pressed", String(visible));
     });
-    // Vista previa de la fotografía.
-    const imageInput = document.getElementById("profile-image");
-    const imagePreview = document.getElementById("profile-image-preview");
     imageInput?.addEventListener("change", () => {
       const file = imageInput.files[0];
       if (!file) return;
       const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
-      if (!allowedTypes.includes(file.type)) {
-        message.textContent = "Selecciona una imagen PNG, JPG o WebP.";
-        imageInput.value = "";
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        message.textContent = "La imagen no puede superar los 5 MB.";
+      if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+        message.textContent = "Selecciona PNG, JPG o WebP de máximo 5 MB.";
         imageInput.value = "";
         return;
       }
       imagePreview.src = URL.createObjectURL(file);
       message.textContent = "";
     });
-    // Validación del formulario.
-    form?.addEventListener("submit", (event) => {
+
+    form?.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const email = document.getElementById("register-email").value.trim().toLowerCase();
       const passwordValue = password.value;
       const confirmation = passwordConfirm.value;
+      const nickname = document.getElementById("register-nickname").value.trim();
+      const imageFile = imageInput?.files?.[0] || null;
       if (passwordValue.length < 8) {
         message.textContent = "La contraseña debe tener al menos 8 caracteres.";
         return;
       }
+
       if (passwordValue !== confirmation) {
         message.textContent = "Las contraseñas no coinciden.";
         passwordConfirm.focus();
         return;
       }
-      const email = document.getElementById("register-email").value.trim();
-      if (!email) {
-        message.textContent = "Introduce un correo electrónico válido.";
+
+      if (nickname.length < 3) {
+        message.textContent = "El nickname debe tener al menos 3 caracteres.";
         return;
       }
-      const imageFile = imageInput.files[0];
-      if (imageFile && imageFile.size > 5 * 1024 * 1024) {
-        message.textContent = "La imagen no puede superar los 5 MB.";
+
+      if (!document.getElementById("register-terms").checked) {
+        message.textContent = "Debes aceptar las condiciones de uso.";
         return;
       }
-      // Preparar los datos para el futuro registro de Firebase.
-      const registrationData = {
-        nickname: document.getElementById("register-nickname").value.trim(),
-        email: email.toLowerCase(),
-        fullName: document.getElementById("register-fullname").value.trim(),
-        age: document.getElementById("register-age").value,
-        profession: document.getElementById("register-profession").value,
-        bio: document.getElementById("register-bio").value.trim(),
-        country: document.getElementById("register-country").value.trim(),
-        province: document.getElementById("register-province").value.trim(),
-        city: document.getElementById("register-city").value.trim(),
-        contentTypes: Array.from(
-          document.querySelectorAll('input[name="contentTypes"]:checked'),
-        ).map((input) => input.value),
-        favoriteGenres: Array.from(
-          document.querySelectorAll('input[name="favoriteGenres"]:checked'),
-        ).map((input) => input.value),
-        musicGenres: Array.from(
-          document.querySelectorAll('input[name="musicGenres"]:checked'),
-        ).map((input) => input.value),
-        newsletter: document.getElementById("register-news").checked,
-        profileImage: imageFile || null,
-      };
-      console.log("Datos preparados para Firebase:", registrationData);
-      message.textContent =
-        "El formulario está validado. Falta conectar el registro con Firebase.";
+
+      const submit = document.getElementById("register-submit");
+      submit.disabled = true;
+      message.textContent = "Creando tu cuenta...";
+
+      try {
+        const registrationData = {
+          nickname,
+          email,
+          fullName: document.getElementById("register-fullname").value.trim(),
+          age: document.getElementById("register-age").value,
+          profession: document.getElementById("register-profession").value,
+          bio: document.getElementById("register-bio").value.trim(),
+          country: document.getElementById("register-country").value.trim(),
+          province: document.getElementById("register-province").value.trim(),
+          city: document.getElementById("register-city").value.trim(),
+
+          contentTypes: Array.from(
+            document.querySelectorAll('input[name="contentTypes"]:checked'),
+          ).map((input) => input.value),
+
+          favoriteGenres: Array.from(
+            document.querySelectorAll('input[name="favoriteGenres"]:checked'),
+          ).map((input) => input.value),
+
+          musicGenres: Array.from(
+            document.querySelectorAll('input[name="musicGenres"]:checked'),
+          ).map((input) => input.value),
+
+          newsletter: document.getElementById("register-news").checked,
+        };
+
+        // 1. Crear la cuenta de Firebase Authentication.
+        const authUser = await this.authService.registerWithEmail(
+          email,
+          passwordValue,
+          registrationData,
+        );
+
+        // 2. Subir fotografía si se ha seleccionado una.
+        if (imageFile) {
+          const photoURL = await this.storageService.uploadProfileImage(
+            authUser.uid,
+            imageFile,
+          );
+          registrationData.photoURL = photoURL;
+        }
+
+        // 3. Crear el perfil en Firestore.
+        this.user = await this.userService.createUserProfile(
+          authUser,
+          registrationData,
+        );
+
+        // 4. Actualizar el estado local.
+        this.isAuthenticated = true;
+        message.textContent = "¡Cuenta creada correctamente!";
+
+        this.navigate("home");
+      } catch (error) {
+        console.error("Error durante el registro:", error);
+        message.textContent = this.authService.getErrorMessage(error);
+
+        // Si falló Firestore o Storage después de crear Authentication,
+        // la cuenta puede existir aunque el perfil esté incompleto.
+        if (this.authService.getCurrentUser()) {
+          console.error(
+            "La cuenta de Authentication puede haberse creado. " +
+              "Comprueba su perfil antes de volver a registrarla.",
+          );
+        }
+      } finally {
+        submit.disabled = false;
+      }
     });
   }
 
@@ -707,10 +736,13 @@ export default class AppController {
         this.showSettings();
       });
     // Cerrar sesión
-    document.getElementById("logout-button")?.addEventListener("click", () => {
-      this.user = null;
-      this.isAuthenticated = false;
-      this.navigate("login");
+    document.getElementById("logout-button")?.addEventListener("click", async () => {
+      try {
+        await this.authService.logout();
+        // onAuthStateChanged detectará el cierre y mostrará LoginView.
+      } catch (error) {
+        console.error("Error cerrando sesión:", error);
+      }
     });
   }
 
