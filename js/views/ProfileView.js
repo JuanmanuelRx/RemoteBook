@@ -23,9 +23,30 @@ export default class ProfileView {
       ? user.contentTypes
       : [];
 
-    const createdAt = user.createdAt
-      ? new Date(user.createdAt).getFullYear()
-      : "—";
+    const getCreationDate = (value) => {
+      if (!value) return "Fecha no disponible";
+      let date;
+      if (typeof value.toDate === "function") {
+        // Fecha procedente de Firestore Timestamp.
+        date = value.toDate();
+      } else if (value instanceof Date) {
+        date = value;
+      } else if (typeof value === "string" || typeof value === "number") {
+        date = new Date(value);
+      } else if (typeof value.seconds === "number") {
+        // Compatibilidad con Timestamp convertido a objeto.
+        date = new Date(value.seconds * 1000);
+      }
+      if (!date || Number.isNaN(date.getTime())) {
+        return "Fecha no disponible";
+      }
+      return new Intl.DateTimeFormat("es-ES", {
+        month: "long",
+        year: "numeric",
+      }).format(date);
+    };
+
+    const createdAt = getCreationDate(user.createdAt);
 
     const renderTags = (items, emptyText) => {
       if (!items.length) {

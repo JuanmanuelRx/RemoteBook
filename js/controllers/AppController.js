@@ -1178,6 +1178,8 @@ export default class AppController {
 
     await this.audioManager.previewMusic(song.path, {
       volume: this.settings.audio.volume,
+      duration: 8000,
+      fadeDuration: 800
     });
   }
 
@@ -1203,6 +1205,8 @@ export default class AppController {
 
     await this.audioManager.previewEffect(effect.path, {
       volume: 0.35,
+      duration: 4000,
+      fadeDuration: 500
     });
   }
 
@@ -1551,10 +1555,12 @@ export default class AppController {
         this.settings.audio.soundEffectId || config.soundEffectId;
       const effect = this.audioModel.getEffectById(effectId);
       if (effect) {
-        this.audioManager.playEffect(effect.path, {
+        this.audioManager.previewEffect(effect.path, {
           volume: 0.35,
           loop: false,
           restart: true,
+          duration: 3000,
+          fadeDuration: 450,
         });
       }
     }

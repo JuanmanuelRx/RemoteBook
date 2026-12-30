@@ -14,6 +14,12 @@ export default class AudioManager {
 
     this.previewTimer = null;
     this.musicPreviewTimer = null;
+
+    this.effectFadeTimer = null;
+    this.musicFadeTimer = null;
+    this.effectFadeInterval = null;
+    this.musicFadeInterval = null;
+
     this.currentMusicPath = null;
     this.currentEffectPath = null;
 
@@ -68,20 +74,21 @@ export default class AudioManager {
   }
 
   async previewMusic(source, options = {}) {
+    const { duration = 8000, fadeDuration = 800, volume = 0.5 } = options;
     const played = await this.playMusic(source, {
-      ...options,
+      volume,
       loop: false,
       restart: true,
     });
-
     if (!played) return false;
-
     this.clearMusicPreviewTimer();
-
-    this.musicPreviewTimer = setTimeout(() => {
-      this.stopMusic();
-    }, 8000);
-
+    this.musicPreviewTimer = setTimeout(
+      () => {
+        this.fadeOutAndStop(this.musicAudio, fadeDuration, "music");
+        this.musicPreviewTimer = null;
+      },
+      Math.max(0, duration - fadeDuration),
+    );
     return true;
   }
 
@@ -164,20 +171,21 @@ export default class AudioManager {
 
   // Preescucha un efecto durante un máximo de 4 segundos.
   async previewEffect(source, options = {}) {
+    const { duration = 4000, fadeDuration = 500, volume = 0.35 } = options;
     const played = await this.playEffect(source, {
-      ...options,
+      volume,
       loop: false,
       restart: true,
     });
-
     if (!played) return false;
-
     this.clearPreviewTimer();
-
-    this.previewTimer = setTimeout(() => {
-      this.stopEffect();
-    }, 4000);
-
+    this.previewTimer = setTimeout(
+      () => {
+        this.fadeOutAndStop(this.effectAudio, fadeDuration, "effect");
+        this.previewTimer = null;
+      },
+      Math.max(0, duration - fadeDuration),
+    );
     return true;
   }
 
@@ -228,5 +236,54 @@ export default class AudioManager {
 
     this.currentMusicPath = null;
     this.currentEffectPath = null;
+  }
+  fadeOutAndStop(audio, duration = 500, type = "effect") {
+    const isMusic = type === "music";
+
+    const timerKey = isMusic ? "musicFadeTimer" : "effectFadeTimer";
+
+    const intervalKey = isMusic ? "musicFadeInterval" : "effectFadeInterval";
+
+    const oldTimer = this[timerKey];
+    const oldInterval = this[intervalKey];
+
+    if (oldTimer !== null) clearTimeout(oldTimer);
+    if (oldInterval !== null) clearInterval(oldInterval);
+
+    this[timerKey] = null;
+    this[intervalKey] = null;
+
+    if (audio.paused) return;
+
+    const initialVolume = audio.volume;
+    const startTime = performance.now();
+
+    this[intervalKey] = setInterval(() => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(1, elapsed / duration);
+
+      audio.volume = initialVolume * (1 - progress);
+
+      if (progress >= 1) {
+        clearInterval(this[intervalKey]);
+        this[intervalKey] = null;
+
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    }, 30);
+
+    this[timerKey] = setTimeout(() => {
+      if (this[intervalKey] !== null) {
+        clearInterval(this[intervalKey]);
+        this[intervalKey] = null;
+      }
+
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = initialVolume;
+
+      this[timerKey] = null;
+    }, duration + 100);
   }
 }
