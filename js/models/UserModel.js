@@ -6,7 +6,7 @@ export default class UserModel {
       nickname: String(data.nickname || "").trim(),
       fullName: String(data.fullName || "").trim(),
       name: String(data.fullName || "").trim(),
-      photoURL: data.photoURL || authUser.photoURL || "assets/images/default-avatar.png",
+      hasCustomPhoto: Boolean(data.hasCustomPhoto),
       age: data.age ? Number(data.age) : null,
       profession: data.profession || "",
       bio: String(data.bio || "").trim(),
@@ -30,7 +30,8 @@ export default class UserModel {
       fullName: profile.fullName || authUser.displayName || "",
       name: profile.fullName || authUser.displayName || "",
       nickname: profile.nickname || "",
-      photoURL: profile.photoURL || authUser.photoURL || "assets/images/default-avatar.png"
+      hasCustomPhoto: Boolean(profile.hasCustomPhoto),
+      photoURL: "assets/images/default-avatar.png"
     };
   }
 }

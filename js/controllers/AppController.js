@@ -17,7 +17,7 @@ import AudioStorage from "../utils/AudioStorage.js";
 
 import AuthService from "../services/AuthService.js";
 import UserService from "../services/UserService.js";
-import StorageService from "../services/StorageService.js";
+import LocalFileService from "../services/LocalFileService.js";
 
 import { initialBooks } from "../data/catalog.js";
 
@@ -130,7 +130,8 @@ export default class AppController {
 
     this.authService = new AuthService();
     this.userService = new UserService();
-    this.storageService = new StorageService();
+    this.localFileService = new LocalFileService();
+    this.profileImageUrl = null;
 
     this.authUnsubscribe = null;
 
@@ -579,15 +580,19 @@ export default class AppController {
     const form = document.getElementById("register-form");
     const message = document.getElementById("register-message");
     const password = document.getElementById("register-password");
-    const passwordConfirm = document.getElementById("register-password-confirm");
+    const passwordConfirm = document.getElementById(
+      "register-password-confirm",
+    );
     const toggle = document.getElementById("toggle-register-password");
     const imageInput = document.getElementById("profile-image");
     const imagePreview = document.getElementById("profile-image-preview");
 
-    document.getElementById("go-to-login")?.addEventListener("click", (event) => {
-      event.preventDefault();
-      this.navigate("login");
-    });
+    document
+      .getElementById("go-to-login")
+      ?.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.navigate("login");
+      });
     toggle?.addEventListener("click", () => {
       const visible = password.type === "password";
       password.type = visible ? "text" : "password";
@@ -609,10 +614,15 @@ export default class AppController {
 
     form?.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const email = document.getElementById("register-email").value.trim().toLowerCase();
+      const email = document
+        .getElementById("register-email")
+        .value.trim()
+        .toLowerCase();
       const passwordValue = password.value;
       const confirmation = passwordConfirm.value;
-      const nickname = document.getElementById("register-nickname").value.trim();
+      const nickname = document
+        .getElementById("register-nickname")
+        .value.trim();
       const imageFile = imageInput?.files?.[0] || null;
       if (passwordValue.length < 8) {
         message.textContent = "La contraseña debe tener al menos 8 caracteres.";
@@ -673,13 +683,21 @@ export default class AppController {
           registrationData,
         );
 
-        // 2. Subir fotografía si se ha seleccionado una.
+        // 2. Guardar fotografía localmente, si se ha seleccionado.
         if (imageFile) {
-          const photoURL = await this.storageService.uploadProfileImage(
-            authUser.uid,
-            imageFile,
-          );
-          registrationData.photoURL = photoURL;
+          try {
+            await this.localFileService.saveProfileImage(
+              authUser.uid,
+              imageFile,
+            );
+            registrationData.hasCustomPhoto = true;
+          } catch (photoError) {
+            console.warn(
+              "No se pudo guardar la fotografía. Se continuará sin ella:",
+              photoError,
+            );
+            registrationData.hasCustomPhoto = false;
+          }
         }
 
         // 3. Crear el perfil en Firestore.
@@ -711,39 +729,66 @@ export default class AppController {
     });
   }
 
-  showProfile() {
-    if (!this.isAuthenticated) {
+  async showProfile() {
+    if (!this.isAuthenticated || !this.user?.uid) {
       this.showLogin();
       return;
     }
-    // Mostrar información del usuario
+
+    // Liberar la URL anterior para evitar acumular recursos.
+    if (this.profileImageUrl) {
+      URL.revokeObjectURL(this.profileImageUrl);
+      this.profileImageUrl = null;
+    }
+
     this.profileView.render(this.user, this.collectionIds.length);
+
     this.translateCurrentView();
-    // Volver al catálogo
-    document.getElementById("back-home")?.addEventListener("click", () => {
-      this.showHome();
-    });
-    // Acceder a Mi biblioteca
+
+    // Recuperar la fotografía local.
+    try {
+      const imageBlob = await this.localFileService.getProfileImage(
+        this.user.uid,
+      );
+
+      if (imageBlob) {
+        this.profileImageUrl = URL.createObjectURL(imageBlob);
+
+        const image = document.getElementById("profile-avatar-image");
+
+        if (image) {
+          image.src = this.profileImageUrl;
+        }
+      }
+    } catch (error) {
+      console.error("No se pudo recuperar la foto de perfil:", error);
+    }
+
+    document
+      .getElementById("back-home")
+      ?.addEventListener("click", () => this.showHome());
+
     document
       .getElementById("profile-library")
-      ?.addEventListener("click", () => {
-        this.showCollection();
-      });
-    // Acceder a Configuración
+      ?.addEventListener("click", () => this.showCollection());
+
     document
       .getElementById("profile-settings")
-      ?.addEventListener("click", () => {
-        this.showSettings();
+      ?.addEventListener("click", () => this.showSettings());
+
+    document
+      .getElementById("profile-edit")
+      ?.addEventListener("click", () => this.showProfileEdit());
+
+    document
+      .getElementById("logout-button")
+      ?.addEventListener("click", async () => {
+        try {
+          await this.authService.logout();
+        } catch (error) {
+          console.error("Error cerrando sesión:", error);
+        }
       });
-    // Cerrar sesión
-    document.getElementById("logout-button")?.addEventListener("click", async () => {
-      try {
-        await this.authService.logout();
-        // onAuthStateChanged detectará el cierre y mostrará LoginView.
-      } catch (error) {
-        console.error("Error cerrando sesión:", error);
-      }
-    });
   }
 
   loadSettings() {

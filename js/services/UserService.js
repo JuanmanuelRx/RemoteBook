@@ -1,11 +1,9 @@
-
 import { db } from "../config/firebaseConfig.js";
 
 import {
   doc,
   setDoc,
   getDoc,
-  updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -17,13 +15,15 @@ export default class UserService {
   }
 
   getUserReference(uid) {
-    if (!uid) throw new Error("No se ha proporcionado un UID.");
+    if (!uid) {
+      throw new Error("No se ha proporcionado un UID.");
+    }
+
     return doc(db, this.collectionName, uid);
   }
 
-  async createUserProfile(authUser, data) {
+  async createUserProfile(authUser, data = {}) {
     const reference = this.getUserReference(authUser.uid);
-
     const profile = UserModel.createProfile(data, authUser);
 
     await setDoc(reference, {
@@ -32,7 +32,10 @@ export default class UserService {
       updatedAt: serverTimestamp()
     });
 
-    return profile;
+    return {
+      ...profile,
+      createdAt: new Date().toISOString()
+    };
   }
 
   async getUserProfile(uid) {
@@ -55,10 +58,33 @@ export default class UserService {
   async updateUserProfile(uid, data) {
     const reference = this.getUserReference(uid);
 
-    await updateDoc(reference, {
-      ...data,
-      updatedAt: serverTimestamp()
-    });
+    const allowedFields = [
+      "nickname",
+      "fullName",
+      "age",
+      "profession",
+      "bio",
+      "country",
+      "province",
+      "city",
+      "contentTypes",
+      "favoriteGenres",
+      "musicGenres",
+      "newsletter",
+      "hasCustomPhoto"
+    ];
+
+    const safeData = {};
+
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(data, field)) {
+        safeData[field] = data[field];
+      }
+    }
+
+    safeData.updatedAt = serverTimestamp();
+
+    await setDoc(reference, safeData, { merge: true });
 
     return this.getUserProfile(uid);
   }

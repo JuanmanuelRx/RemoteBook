@@ -2413,6 +2413,81 @@ button:disabled { cursor: not-allowed; }
   color: var(--rb-accent);
 }
 
+/* =========================================================
+   EDICIÓN DEL PERFIL
+========================================================= */
+
+#profile-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#profile-edit-form label {
+  color: var(--rb-text);
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+#profile-edit-form input:not([type="checkbox"]):not([type="file"]),
+#profile-edit-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--rb-border);
+  border-radius: 9px;
+  background: var(--rb-bg);
+  color: var(--rb-text);
+  font: inherit;
+}
+
+#profile-edit-form textarea {
+  resize: vertical;
+}
+
+#profile-edit-form input:focus,
+#profile-edit-form textarea:focus {
+  outline: 2px solid var(--rb-accent);
+  outline-offset: 2px;
+}
+
+#profile-edit-form button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--rb-accent);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#profile-edit-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+#edit-profile-preview {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+#profile-edit-message {
+  color: var(--rb-accent);
+  font-size: 14px;
+}
+
+body.theme-dark #profile-edit-form input,
+body.theme-dark #profile-edit-form textarea {
+  background: #24292d;
+  color: #f4f1ed;
+  border-color: #555b61;
+}
+
+body.theme-dark #profile-edit-form label {
+  color: #f4f1ed;
+}
+
 /* =====================================================================
    14. MODO OSCURO (TODAS LAS VISTAS)
 ===================================================================== */
