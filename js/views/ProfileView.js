@@ -1,3 +1,12 @@
+import {
+  renderCheckboxOptions,
+  renderProfessionOptions,
+  GENRE_OPTIONS,
+  MUSIC_OPTIONS,
+  CONTENT_OPTIONS,
+  escapeProfileHTML,
+} from "../data/ProfileOptions.js";
+
 export default class ProfileView {
   constructor() {
     this.app = document.getElementById("app");
@@ -203,29 +212,17 @@ export default class ProfileView {
   }
 
   renderEdit(user = {}) {
-    const escape = (value) => this.escapeHTML(value ?? "");
-
-    const contentTypes = Array.isArray(user.contentTypes)
-      ? user.contentTypes.join(", ")
-      : "";
-
-    const favoriteGenres = Array.isArray(user.favoriteGenres)
-      ? user.favoriteGenres.join(", ")
-      : "";
-
-    const musicGenres = Array.isArray(user.musicGenres)
-      ? user.musicGenres.join(", ")
-      : "";
+    const escape = escapeProfileHTML;
 
     this.app.innerHTML = `
       <main class="profile-screen">
+
         <header class="profile-header">
           <button id="cancel-profile-edit" class="back-button" type="button">
             ← Volver al perfil
           </button>
           <h1>Editar perfil</h1>
         </header>
-
         <section class="profile-content">
           <form id="profile-edit-form" class="profile-information">
             <h2>Foto de perfil</h2>
@@ -236,18 +233,22 @@ export default class ProfileView {
                 alt="Vista previa de la fotografía"
               >
             </div>
+
             <label for="edit-profile-image">Seleccionar fotografía</label>
             <input
               type="file"
               id="edit-profile-image"
               accept="image/png,image/jpeg,image/webp"
             >
+
             <label>
               <input type="checkbox" id="remove-profile-photo">
               Eliminar mi fotografía actual
             </label>
+
             <hr>
             <h2>Información personal</h2>
+
             <label for="edit-nickname">Nickname</label>
             <input
               id="edit-nickname"
@@ -258,6 +259,7 @@ export default class ProfileView {
               value="${escape(user.nickname)}"
               required
             >
+
             <label for="edit-fullname">Nombre completo</label>
             <input
               id="edit-fullname"
@@ -266,6 +268,7 @@ export default class ProfileView {
               maxlength="100"
               value="${escape(user.fullName || user.name)}"
             >
+
             <label for="edit-age">Edad</label>
             <input
               id="edit-age"
@@ -275,65 +278,65 @@ export default class ProfileView {
               max="120"
               value="${escape(user.age ?? "")}"
             >
+
             <label for="edit-profession">Profesión</label>
-            <input
-              id="edit-profession"
-              name="profession"
-              type="text"
-              value="${escape(user.profession)}"
-            >
+            <select id="edit-profession" name="profession">
+              ${renderProfessionOptions(user.profession)}
+            </select>
+
             <label for="edit-bio">Descripción personal</label>
-            <textarea
-              id="edit-bio"
-              name="bio"
-              maxlength="300"
-              rows="4"
-            >${escape(user.bio)}</textarea>
+            <textarea id="edit-bio" maxlength="300" rows="4">${escape(user.bio)}</textarea>
             <hr>
             <h2>Ubicación</h2>
+
             <label for="edit-country">País</label>
-            <input
-              id="edit-country"
-              name="country"
-              type="text"
-              value="${escape(user.country)}"
-            >
-            <label for="edit-province">Provincia o región</label>
-            <input
-              id="edit-province"
-              name="province"
-              type="text"
-              value="${escape(user.province)}"
-            >
+            <select id="edit-country">
+              <option value="">Cargando países...</option>
+            </select>
+            <label for="edit-province">Región o provincia</label>
+            <select id="edit-province" disabled>
+              <option value="">Selecciona primero un país</option>
+            </select>
             <label for="edit-city">Ciudad</label>
-            <input
-              id="edit-city"
-              name="city"
-              type="text"
-              value="${escape(user.city)}"
-            >
+            <select id="edit-city" disabled>
+              <option value="">Selecciona primero una región</option>
+            </select>
+
             <hr>
             <h2>Preferencias</h2>
-            <label for="edit-content-types">
-              Tipos de contenido
-            </label>
-            <input
-              id="edit-content-types"
-              type="text"
-              value="${escape(contentTypes)}"
-              placeholder="libros, peliculas, series"
-            >
-            <label for="edit-favorite-genres">
-              Géneros favoritos
-            </label>
-            <textarea
-              id="edit-favorite-genres"
-              rows="3"
-            >${escape(favoriteGenres)}</textarea>
-            <label for="edit-music-genres">
-              Preferencias musicales
-            </label>
-            <textarea id="edit-music-genres" rows="3">${escape(musicGenres)}</textarea>
+
+            <div class="form-group">
+              <h3>Tipos de contenido</h3>
+              <div class="preference-options">
+                ${renderCheckboxOptions(
+                  "editContentTypes",
+                  CONTENT_OPTIONS,
+                  user.contentTypes,
+                )}
+              </div>
+            </div>
+
+            <div class="form-group">
+              <h3>Géneros favoritos</h3>
+              <div class="preference-options">
+                ${renderCheckboxOptions(
+                  "editFavoriteGenres",
+                  GENRE_OPTIONS,
+                  user.favoriteGenres,
+                )}
+              </div>
+            </div>
+
+            <div class="form-group">
+              <h3>Preferencias musicales</h3>
+              <div class="preference-options">
+                ${renderCheckboxOptions(
+                  "editMusicGenres",
+                  MUSIC_OPTIONS,
+                  user.musicGenres,
+                )}
+              </div>
+            </div>
             <label>
               <input
                 id="edit-newsletter"
@@ -343,13 +346,11 @@ export default class ProfileView {
               Recibir novedades de RemoteBook
             </label>
             <p id="profile-edit-message" role="status" aria-live="polite"></p>
+
             <button type="submit" id="save-profile-button">
               Guardar cambios
             </button>
-            <button
-              type="button"
-              id="cancel-profile-edit-footer"
-            >
+            <button type="button" id="cancel-profile-edit-footer">
               Cancelar
             </button>
           </form>

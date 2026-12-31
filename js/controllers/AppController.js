@@ -18,6 +18,7 @@ import AudioStorage from "../utils/AudioStorage.js";
 import AuthService from "../services/AuthService.js";
 import UserService from "../services/UserService.js";
 import LocalFileService from "../services/LocalFileService.js";
+import LocationService from "../services/LocationService.js";
 
 import { initialBooks } from "../data/catalog.js";
 
@@ -131,8 +132,9 @@ export default class AppController {
     this.authService = new AuthService();
     this.userService = new UserService();
     this.localFileService = new LocalFileService();
-    this.profileImageUrl = null;
+    this.locationService = new LocationService();
 
+    this.profileImageUrl = null;
     this.authUnsubscribe = null;
 
     /*{
@@ -575,8 +577,239 @@ export default class AppController {
     });
   }
 
-  showRegister() {
+  async setupLocationSelectors(prefix, savedUser = {}) {
+    const countrySelect = document.getElementById(`${prefix}-country`);
+    const regionSelect = document.getElementById(`${prefix}-province`);
+    const citySelect = document.getElementById(`${prefix}-city`);
+
+    if (!countrySelect || !regionSelect || !citySelect) return;
+
+    const setOptions = (select, items, placeholder, selected = "") => {
+      select.innerHTML = "";
+
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = placeholder;
+      select.appendChild(first);
+
+      items.forEach((item) => {
+        const option = document.createElement("option");
+        option.value = item.code || item.id;
+        option.textContent = item.name;
+        option.dataset.name = item.name;
+        option.dataset.type = item.type || "";
+        select.appendChild(option);
+      });
+
+      if (selected) select.value = selected;
+    };
+
+    const addLegacyOption = (select, name, prefixValue) => {
+      if (!name) return;
+
+      const option = document.createElement("option");
+      option.value = `${prefixValue}:${name}`;
+      option.textContent = `${name} (guardado anteriormente)`;
+      option.dataset.name = name;
+      option.dataset.legacy = "true";
+      select.appendChild(option);
+
+      select.value = option.value;
+    };
+
+    setOptions([], [], "Cargando países...");
+
+    try {
+      const countries = await this.locationService.getCountries();
+
+      setOptions(
+        countrySelect,
+        countries.map((item) => ({
+          code: item.code,
+          name: item.name,
+        })),
+        "Selecciona un país",
+      );
+
+      const oldCountry = savedUser.countryCode
+        ? countries.find(
+            (item) =>
+              item.code.toUpperCase() === savedUser.countryCode.toUpperCase(),
+          )
+        : await this.locationService.findCountry(savedUser.country);
+
+      if (oldCountry) {
+        countrySelect.value = oldCountry.code;
+        await loadRegions(oldCountry.code, true);
+      } else if (savedUser.country) {
+        addLegacyOption(countrySelect, savedUser.country, "legacy-country");
+      }
+    } catch (error) {
+      console.error("No se pudieron cargar los países:", error);
+      setOptions([], [], "No se pudieron cargar los países");
+    }
+
+    async function loadCities(countryCode, regionCode, restore = false) {
+      citySelect.disabled = true;
+      setOptions([], [], "Cargando ciudades...");
+
+      if (!countryCode || !regionCode) {
+        setOptions([], [], "Selecciona primero una región");
+        return;
+      }
+
+      try {
+        const cities = await this.locationService.getCities(
+          countryCode,
+          regionCode,
+        );
+
+        setOptions(citySelect, cities, "Selecciona una ciudad");
+        citySelect.disabled = false;
+
+        if (restore && savedUser.city) {
+          const oldCity = savedUser.cityId
+            ? cities.find((item) => item.id === savedUser.cityId)
+            : await this.locationService.findCity(
+                countryCode,
+                regionCode,
+                savedUser.city,
+              );
+
+          if (oldCity) {
+            citySelect.value = oldCity.id;
+          } else {
+            addLegacyOption(citySelect, savedUser.city, "legacy-city");
+          }
+        }
+      } catch (error) {
+        console.error("No se pudieron cargar las ciudades:", error);
+        setOptions([], [], "Error cargando ciudades");
+
+        if (restore && savedUser.city) {
+          addLegacyOption(citySelect, savedUser.city, "legacy-city");
+        }
+      }
+    }
+
+    async function loadRegions(countryCode, restore = false) {
+      regionSelect.disabled = true;
+      citySelect.disabled = true;
+
+      setOptions([], [], "Cargando regiones...");
+      setOptions([], [], "Selecciona primero una región");
+
+      try {
+        const regions = await this.locationService.getRegions(countryCode);
+
+        setOptions(regionSelect, regions, "Selecciona una región");
+        regionSelect.disabled = false;
+
+        if (restore && savedUser.province) {
+          const oldRegion = savedUser.regionCode
+            ? regions.find((item) => item.code === savedUser.regionCode)
+            : await this.locationService.findRegion(
+                countryCode,
+                savedUser.province,
+              );
+
+          if (oldRegion) {
+            regionSelect.value = oldRegion.code;
+            await loadCities(countryCode, oldRegion.code, true);
+          } else {
+            addLegacyOption(regionSelect, savedUser.province, "legacy-region");
+
+            if (savedUser.city) {
+              addLegacyOption(citySelect, savedUser.city, "legacy-city");
+            }
+          }
+        }
+      } catch (error) {
+        console.error("No se pudieron cargar las regiones:", error);
+        setOptions([], [], "Error cargando regiones");
+
+        if (restore && savedUser.province) {
+          addLegacyOption(regionSelect, savedUser.province, "legacy-region");
+
+          if (savedUser.city) {
+            addLegacyOption(citySelect, savedUser.city, "legacy-city");
+          }
+        }
+      }
+    }
+
+    countrySelect.addEventListener("change", async () => {
+      const countryCode = countrySelect.value;
+
+      setOptions([], [], "Selecciona primero una región");
+      setOptions([], [], "Selecciona primero una región");
+
+      regionSelect.disabled = true;
+      citySelect.disabled = true;
+
+      if (countryCode && !countryCode.startsWith("legacy:")) {
+        await loadRegions.call(this, countryCode);
+      }
+    });
+
+    regionSelect.addEventListener("change", async () => {
+      citySelect.disabled = true;
+      setOptions([], [], "Selecciona primero una región");
+
+      const countryCode = countrySelect.value;
+      const regionCode = regionSelect.value;
+
+      if (
+        countryCode &&
+        regionCode &&
+        !countryCode.startsWith("legacy:") &&
+        !regionCode.startsWith("legacy:")
+      ) {
+        await loadCities.call(this, countryCode, regionCode);
+      }
+    });
+
+    // Vincular los métodos anidados al controlador.
+    loadRegions = loadRegions.bind(this);
+    loadCities = loadCities.bind(this);
+
+    // La carga inicial ya ha recuperado los valores guardados.
+  }
+
+  getLocationFormData(prefix) {
+    const country = document.getElementById(`${prefix}-country`);
+    const region = document.getElementById(`${prefix}-province`);
+    const city = document.getElementById(`${prefix}-city`);
+
+    const selectedCountry = country?.selectedOptions[0];
+    const selectedRegion = region?.selectedOptions[0];
+    const selectedCity = city?.selectedOptions[0];
+
+    const isLegacy = (option) => !option || option.dataset.legacy === "true";
+
+    const countryLegacy = country?.value.startsWith("legacy:");
+    const regionLegacy = region?.value.startsWith("legacy:");
+
+    return {
+      country: selectedCountry?.dataset.name || "",
+      countryCode: countryLegacy ? "" : country?.value || "",
+
+      province: selectedRegion?.dataset.name || "",
+      regionCode: isLegacy(selectedRegion) ? "" : region?.value || "",
+      regionType: selectedRegion?.dataset.type || "",
+
+      city: selectedCity?.dataset.name || "",
+      cityId: isLegacy(selectedCity) ? "" : city?.value || "",
+    };
+  }
+
+  async showRegister() {
     this.registerView.render();
+    try {
+      await this.setupLocationSelectors("register");
+    } catch (error) {
+      console.error("Error inicializando ubicación del registro:", error);
+    }
     const form = document.getElementById("register-form");
     const message = document.getElementById("register-message");
     const password = document.getElementById("register-password");
@@ -657,9 +890,7 @@ export default class AppController {
           age: document.getElementById("register-age").value,
           profession: document.getElementById("register-profession").value,
           bio: document.getElementById("register-bio").value.trim(),
-          country: document.getElementById("register-country").value.trim(),
-          province: document.getElementById("register-province").value.trim(),
-          city: document.getElementById("register-city").value.trim(),
+          ...this.getLocationFormData("register"),
 
           contentTypes: Array.from(
             document.querySelectorAll('input[name="contentTypes"]:checked'),
@@ -798,6 +1029,11 @@ export default class AppController {
     }
 
     this.profileView.renderEdit(this.user);
+    try {
+      await this.setupLocationSelectors("edit", this.user);
+    } catch (error) {
+      console.error("Error recuperando la ubicación del perfil:", error);
+    }
     this.translateCurrentView();
 
     const form = document.getElementById("profile-edit-form");
@@ -887,30 +1123,25 @@ export default class AppController {
 
       const imageFile = imageInput?.files?.[0] || null;
 
-      const splitValues = (value) =>
-        value
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean);
+      const getCheckedValues = (name) =>
+        Array.from(
+          document.querySelectorAll(`input[name="${name}"]:checked`),
+        ).map((input) => input.value);
 
       const profileData = {
         nickname,
         fullName,
         age: ageValue ? Number(ageValue) : null,
-        profession: document.getElementById("edit-profession").value.trim(),
+
+        profession: document.getElementById("edit-profession").value,
         bio: document.getElementById("edit-bio").value.trim(),
-        country: document.getElementById("edit-country").value.trim(),
-        province: document.getElementById("edit-province").value.trim(),
-        city: document.getElementById("edit-city").value.trim(),
-        contentTypes: splitValues(
-          document.getElementById("edit-content-types").value,
-        ),
-        favoriteGenres: splitValues(
-          document.getElementById("edit-favorite-genres").value,
-        ),
-        musicGenres: splitValues(
-          document.getElementById("edit-music-genres").value,
-        ),
+
+        ...this.getLocationFormData("edit"),
+
+        contentTypes: getCheckedValues("editContentTypes"),
+        favoriteGenres: getCheckedValues("editFavoriteGenres"),
+        musicGenres: getCheckedValues("editMusicGenres"),
+
         newsletter: document.getElementById("edit-newsletter").checked,
       };
 

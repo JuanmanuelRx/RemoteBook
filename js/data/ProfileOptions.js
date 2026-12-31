@@ -1,19 +1,18 @@
-
 export const PROFESSION_OPTIONS = [
-  { value: "estudiante", label: "Estudiante" },
-  { value: "trabajador", label: "Trabajador/a" },
-  { value: "autonomo", label: "Autónomo/a" },
-  { value: "desempleado", label: "Desempleado/a" },
-  { value: "jubilado", label: "Jubilado/a" },
-  { value: "otro", label: "Otro" },
-  { value: "no-indicar", label: "Prefiero no indicarlo" },
+  ["estudiante", "Estudiante"],
+  ["trabajador", "Trabajador/a"],
+  ["autonomo", "Autónomo/a"],
+  ["desempleado", "Desempleado/a"],
+  ["jubilado", "Jubilado/a"],
+  ["otro", "Otro"],
+  ["no-indicar", "Prefiero no indicarlo"],
 ];
 
 export const CONTENT_OPTIONS = [
-  { value: "libros", label: "📚 Libros" },
-  { value: "peliculas", label: "🎬 Películas" },
-  { value: "series", label: "📺 Series" },
-  { value: "audiolibros", label: "🎧 Audiolibros" },
+  ["libros", "📚 Libros"],
+  ["peliculas", "🎬 Películas"],
+  ["series", "📺 Series"],
+  ["audiolibros", "🎧 Audiolibros"],
 ];
 
 export const GENRE_OPTIONS = [
@@ -50,7 +49,7 @@ export function renderCheckboxOptions(name, options, selected = []) {
       <label class="preference-option">
         <input
           type="checkbox"
-          name="${escapeProfileHTML(name)}"
+          name="${name}"
           value="${escapeProfileHTML(value)}"
           ${values.has(value) ? "checked" : ""}
         >

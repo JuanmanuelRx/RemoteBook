@@ -4,7 +4,7 @@ import {
   doc,
   setDoc,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 import UserModel from "../models/UserModel.js";
@@ -29,12 +29,12 @@ export default class UserService {
     await setDoc(reference, {
       ...profile,
       createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
 
     return {
       ...profile,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
   }
 
@@ -64,14 +64,22 @@ export default class UserService {
       "age",
       "profession",
       "bio",
+
       "country",
+      "countryCode",
+
       "province",
+      "regionCode",
+      "regionType",
+
       "city",
+      "cityId",
+
       "contentTypes",
       "favoriteGenres",
       "musicGenres",
       "newsletter",
-      "hasCustomPhoto"
+      "hasCustomPhoto",
     ];
 
     const safeData = {};

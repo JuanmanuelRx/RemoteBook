@@ -1,72 +1,23 @@
+import {
+  renderCheckboxOptions,
+  renderProfessionOptions,
+  GENRE_OPTIONS,
+  MUSIC_OPTIONS,
+  CONTENT_OPTIONS,
+} from "../data/ProfileOptions.js";
 export default class RegisterView {
   constructor() {
     this.app = document.getElementById("app");
   }
 
   render() {
-    const genres = [
-      "Aventura",
-      "Autobiografía",
-      "Ciencia ficción",
-      "Clásicos",
-      "Crecimiento personal",
-      "Distopía",
-      "Drama",
-      "Ensayo",
-      "Fantasía",
-      "Filosofía",
-      "Misterio",
-      "Novela histórica",
-      "Novela negra",
-      "Novela posapocalíptica",
-      "Psicología",
-      "Romance",
-      "Suspense",
-      "Terror",
-      "Thriller"
-    ];
-
-    const musicGenres = [
-      "Balada",
-      "Hip Hop",
-      "Indie Pop",
-      "Pop Electrónico",
-      "Rock",
-      "Salsa"
-    ];
-
-    const genreOptions = genres.map(genre => `
-      <label class="preference-option">
-        <input
-          type="checkbox"
-          name="favoriteGenres"
-          value="${genre}"
-        >
-        <span>${genre}</span>
-      </label>
-    `).join("");
-
-    const musicOptions = musicGenres.map(genre => `
-      <label class="preference-option">
-        <input
-          type="checkbox"
-          name="musicGenres"
-          value="${genre}"
-        >
-        <span>${genre}</span>
-      </label>
-    `).join("");
-
     this.app.innerHTML = `
       <main class="register-page">
         <section class="register-card">
 
           <header class="register-header">
             <div class="register-logo">
-              <img
-                src="assets/images/remotebook-icono.png"
-                alt="RemoteBook"
-              >
+              <img src="assets/images/remotebook-icono.png" alt="RemoteBook">
               <span>RemoteBook</span>
             </div>
 
@@ -257,18 +208,8 @@ export default class RegisterView {
                     Profesión u ocupación
                   </label>
 
-                  <select
-                    id="register-profession"
-                    name="profession"
-                  >
-                    <option value="">Selecciona una opción</option>
-                    <option value="estudiante">Estudiante</option>
-                    <option value="trabajador">Trabajador/a</option>
-                    <option value="autonomo">Autónomo/a</option>
-                    <option value="desempleado">Desempleado/a</option>
-                    <option value="jubilado">Jubilado/a</option>
-                    <option value="otro">Otro</option>
-                    <option value="no-indicar">Prefiero no indicarlo</option>
+                  <select id="register-profession" name="profession">
+                    ${renderProfessionOptions()}
                   </select>
                 </div>
 
@@ -302,44 +243,24 @@ export default class RegisterView {
               </div>
 
               <div class="form-grid">
-
                 <div class="form-group">
                   <label for="register-country">País</label>
-                  <input
-                    type="text"
-                    id="register-country"
-                    name="country"
-                    placeholder="Ej. España"
-                    autocomplete="country-name"
-                  >
+                  <select id="register-country" name="country">
+                    <option value="">Cargando países...</option>
+                  </select>
                 </div>
-
                 <div class="form-group">
-                  <label for="register-province">
-                    Provincia o región
-                  </label>
-
-                  <input
-                    type="text"
-                    id="register-province"
-                    name="province"
-                    placeholder="Ej. Madrid"
-                  >
+                  <label for="register-province">Región o provincia</label>
+                  <select id="register-province" name="province" disabled>
+                    <option value="">Selecciona primero un país</option>
+                  </select>
                 </div>
-
                 <div class="form-group full-width">
-                  <label for="register-city">
-                    Ciudad o localidad
-                  </label>
-
-                  <input
-                    type="text"
-                    id="register-city"
-                    name="city"
-                    placeholder="Ej. Getafe"
-                  >
+                  <label for="register-city">Ciudad</label>
+                  <select id="register-city" name="city" disabled>
+                    <option value="">Selecciona primero una región</option>
+                  </select>
                 </div>
-
               </div>
 
               <p class="privacy-note">
@@ -364,25 +285,7 @@ export default class RegisterView {
                 <label>Contenido favorito</label>
 
                 <div class="preference-options">
-                  <label class="preference-option">
-                    <input type="checkbox" name="contentTypes" value="libros">
-                    <span>📚 Libros</span>
-                  </label>
-
-                  <label class="preference-option">
-                    <input type="checkbox" name="contentTypes" value="peliculas">
-                    <span>🎬 Películas</span>
-                  </label>
-
-                  <label class="preference-option">
-                    <input type="checkbox" name="contentTypes" value="series">
-                    <span>📺 Series</span>
-                  </label>
-
-                  <label class="preference-option">
-                    <input type="checkbox" name="contentTypes" value="audiolibros">
-                    <span>🎧 Audiolibros</span>
-                  </label>
+                  ${renderCheckboxOptions("contentTypes", CONTENT_OPTIONS)}
                 </div>
               </div>
 
@@ -391,9 +294,8 @@ export default class RegisterView {
                 <small>
                   Puedes seleccionar varios géneros.
                 </small>
-
                 <div class="preference-options">
-                  ${genreOptions}
+                  ${renderCheckboxOptions("favoriteGenres", GENRE_OPTIONS)}
                 </div>
               </div>
 
@@ -403,9 +305,8 @@ export default class RegisterView {
                   Opcional. Se utilizarán para personalizar
                   las recomendaciones musicales.
                 </small>
-
                 <div class="preference-options">
-                  ${musicOptions}
+                  ${renderCheckboxOptions("musicGenres", MUSIC_OPTIONS)}
                 </div>
               </div>
 

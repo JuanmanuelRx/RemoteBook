@@ -1500,6 +1500,84 @@ button:disabled { cursor: not-allowed; }
 .profile-option:hover { color: #2463a5; background: var(--rb-surface-soft); }
 .logout-option { color: var(--rb-danger); }
 
+
+/* ==========================================================
+   FORMULARIOS DE PERFIL Y SELECTORES DE UBICACIÓN
+========================================================== */
+
+.location-form {
+  align-items: start;
+}
+
+.location-form select,
+.profile-information select {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid var(--rb-border);
+  border-radius: 9px;
+  background: var(--rb-surface);
+  color: var(--rb-text);
+}
+
+.location-form select:disabled,
+.profile-information select:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.preference-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.preference-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--rb-border);
+  border-radius: 9px;
+  background: var(--rb-surface-soft);
+  color: var(--rb-text);
+  cursor: pointer;
+}
+
+.preference-option input {
+  accent-color: var(--rb-accent);
+}
+
+.preference-option:has(input:checked) {
+  border-color: var(--rb-accent);
+  background: var(--rb-accent-soft);
+}
+
+.theme-dark .location-form select,
+.theme-dark .profile-information select {
+  color-scheme: dark;
+  background: var(--rb-surface);
+  color: var(--rb-text);
+}
+
+.theme-dark .preference-option {
+  background: var(--rb-surface-soft);
+  color: var(--rb-text);
+}
+
+@media (max-width: 600px) {
+  .preference-options {
+    gap: 7px;
+  }
+
+  .preference-option {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}
+
+
 /* =====================================================================
    12. SETTINGS VIEW
 ===================================================================== */
