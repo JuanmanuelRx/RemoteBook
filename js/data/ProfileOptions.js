@@ -1,18 +1,18 @@
 export const PROFESSION_OPTIONS = [
-  ["estudiante", "Estudiante"],
-  ["trabajador", "Trabajador/a"],
-  ["autonomo", "Autónomo/a"],
-  ["desempleado", "Desempleado/a"],
-  ["jubilado", "Jubilado/a"],
-  ["otro", "Otro"],
-  ["no-indicar", "Prefiero no indicarlo"],
+  { value: "estudiante", label: "Estudiante" },
+  { value: "trabajador", label: "Trabajador/a" },
+  { value: "autonomo", label: "Autónomo/a" },
+  { value: "desempleado", label: "Desempleado/a" },
+  { value: "jubilado", label: "Jubilado/a" },
+  { value: "otro", label: "Otro" },
+  { value: "no-indicar", label: "Prefiero no indicarlo" },
 ];
 
 export const CONTENT_OPTIONS = [
-  ["libros", "📚 Libros"],
-  ["peliculas", "🎬 Películas"],
-  ["series", "📺 Series"],
-  ["audiolibros", "🎧 Audiolibros"],
+  { value: "libros", label: "📚 Libros" },
+  { value: "peliculas", label: "🎬 Películas" },
+  { value: "series", label: "📺 Series" },
+  { value: "audiolibros", label: "🎧 Audiolibros" },
 ];
 
 export const GENRE_OPTIONS = [
@@ -60,10 +60,22 @@ export function renderCheckboxOptions(name, options, selected = []) {
 }
 
 export function renderProfessionOptions(selected = "") {
+  const normalize = (value) =>
+    String(value ?? "").trim().toLocaleLowerCase("es");
+  const selectedValue = normalize(selected);
+  const selectedOption = PROFESSION_OPTIONS.find(
+    (option) =>
+      normalize(option.value) === selectedValue ||
+      normalize(option.label) === selectedValue
+  );
+  const valueToSelect = selectedOption?.value || "";
   return `
     <option value="">Selecciona una opción</option>
     ${PROFESSION_OPTIONS.map(({ value, label }) => `
-      <option value="${value}" ${selected === value ? "selected" : ""}>
+      <option
+        value="${value}"
+        ${valueToSelect === value ? "selected" : ""}
+      >
         ${label}
       </option>
     `).join("")}
