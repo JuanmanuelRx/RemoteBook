@@ -87,6 +87,28 @@ export default class LoginView {
               ></p>
             </form>
 
+            <div class="social-auth">
+              <div class="social-divider">
+                <span>O continúa con</span>
+              </div>
+              <button
+                type="button"
+                id="login-google"
+                class="social-auth-button google-button"
+              >
+                <span class="social-google-icon">G</span>
+                Continuar con Google
+              </button>
+              <button
+                type="button"
+                id="login-facebook"
+                class="social-auth-button facebook-button"
+              >
+                <span class="social-facebook-icon">f</span>
+                Continuar con Facebook
+              </button>
+            </div>
+
             <div class="login-register">
               <p>¿Todavía no tienes una cuenta?</p>
 

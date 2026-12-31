@@ -663,6 +663,93 @@ button:disabled { cursor: not-allowed; }
   margin-top: 8px;
 }
 
+
+/* =========================================
+   AUTENTICACIÓN SOCIAL
+========================================= */
+
+.social-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.social-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 5px;
+  color: var(--rb-muted, #84909c);
+  font-size: 12px;
+  text-align: center;
+}
+
+.social-divider::before,
+.social-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rb-border, #dce3ed);
+}
+
+.social-auth-button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 11px 15px;
+  border: 1px solid var(--rb-border, #dce3ed);
+  border-radius: 9px;
+  background: var(--rb-surface, #ffffff);
+  color: var(--rb-text, #26384b);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.social-auth-button:hover:not(:disabled) {
+  background: var(--rb-surface-soft, #f1f4f7);
+}
+
+.social-auth-button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.social-google-icon {
+  font-size: 19px;
+  font-weight: 800;
+  color: #4285F4;
+}
+
+.social-facebook-icon {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1877F2;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+body.theme-dark .social-auth-button {
+  background: var(--rb-surface-soft);
+  color: var(--rb-text);
+  border-color: var(--rb-border);
+}
+
+body.theme-dark .social-auth-button:hover:not(:disabled) {
+  background: #343a40;
+}
+
+
 /* =====================================================================
    7. HOME VIEW
 ===================================================================== */

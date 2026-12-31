@@ -555,6 +555,20 @@ export default class AppController {
       this.navigate("register");
     });
 
+    const googleButton = document.getElementById("login-google");
+    const facebookButton = document.getElementById("login-facebook");
+
+    googleButton?.addEventListener("click", () => {
+      this.handleSocialAuth("google", message, [googleButton, facebookButton]);
+    });
+
+    facebookButton?.addEventListener("click", () => {
+      this.handleSocialAuth("facebook", message, [
+        googleButton,
+        facebookButton,
+      ]);
+    });
+
     form?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const email = document.getElementById("login-email").value.trim();
@@ -575,6 +589,37 @@ export default class AppController {
         submit.disabled = false;
       }
     });
+  }
+
+  async handleSocialAuth(provider, message, buttons) {
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
+    message.textContent = `Conectando con ${provider}...`;
+    try {
+      let authUser;
+
+      if (provider === "google") {
+        authUser = await this.authService.loginWithGoogle();
+      } else if (provider === "facebook") {
+        authUser = await this.authService.loginWithFacebook();
+      } else {
+        throw new Error("Proveedor de acceso no válido.");
+      }
+      if (!authUser) {
+        throw new Error("No se pudo completar la autenticación.");
+      }
+      message.textContent = "Autenticación correcta. Cargando perfil...";
+      // El observador de Firebase en start() se encargará
+      // de recuperar o crear el perfil y abrir HomeView.
+    } catch (error) {
+      console.error(`Error de autenticación con ${provider}:`, error);
+      message.textContent = this.authService.getErrorMessage(error);
+    } finally {
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
+    }
   }
 
   async setupLocationSelectors(prefix, savedUser = {}) {
@@ -813,12 +858,35 @@ export default class AppController {
     const form = document.getElementById("register-form");
     const message = document.getElementById("register-message");
     const password = document.getElementById("register-password");
-    const passwordConfirm = document.getElementById(
-      "register-password-confirm",
-    );
+    const passwordConfirm = document.getElementById("register-password-confirm");
     const toggle = document.getElementById("toggle-register-password");
     const imageInput = document.getElementById("profile-image");
     const imagePreview = document.getElementById("profile-image-preview");
+
+    const googleButton = document.getElementById("register-google");
+    const facebookButton = document.getElementById("register-facebook");
+
+    const socialButtons = [googleButton, facebookButton].filter(Boolean);
+
+    const registerWithSocial = (provider) => {
+      const terms = document.getElementById("register-terms");
+
+      if (!terms?.checked) {
+        message.textContent =
+          "Debes aceptar las condiciones de uso y privacidad.";
+        terms?.focus();
+        return;
+      }
+      this.handleSocialAuth(provider, message, socialButtons);
+    };
+
+    googleButton?.addEventListener("click", () => {
+      registerWithSocial("google");
+    });
+
+    facebookButton?.addEventListener("click", () => {
+      registerWithSocial("facebook");
+    });
 
     document
       .getElementById("go-to-login")

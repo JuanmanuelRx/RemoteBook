@@ -364,13 +364,34 @@ export default class RegisterView {
               >
                 Crear cuenta
               </button>
-
               <p>
                 ¿Ya tienes una cuenta?
                 <a href="#" id="go-to-login">
                   Iniciar sesión
                 </a>
               </p>
+            </div>
+
+            <div class="social-auth register-social-auth">
+              <div class="social-divider">
+                <span>O regístrate con</span>
+              </div>
+              <button
+                type="button"
+                id="register-google"
+                class="social-auth-button google-button"
+              >
+                <span class="social-google-icon">G</span>
+                Registrarse con Google
+              </button>
+              <button
+                type="button"
+                id="register-facebook"
+                class="social-auth-button facebook-button"
+              >
+                <span class="social-facebook-icon">f</span>
+                Registrarse con Facebook
+              </button>
             </div>
 
           </form>
