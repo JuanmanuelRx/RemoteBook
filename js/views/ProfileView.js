@@ -91,6 +91,13 @@ export default class ProfileView {
               Consulta tu información personal y administra
               tu cuenta.
             </p>
+            <button
+              type="button"
+              id="profile-edit"
+              class="profile-option"
+            >
+              ✏️ Editar perfil
+            </button>
           </section>
 
           <!-- DATOS PRINCIPALES -->
@@ -109,13 +116,6 @@ export default class ProfileView {
               <h3>${this.escapeHTML(fullName)}</h3>
               <p>@${this.escapeHTML(nickname)}</p>
               <p>${this.escapeHTML(email)}</p>
-              <button
-                type="button"
-                id="profile-edit"
-                class="profile-option"
-              >
-                ✏️ Editar perfil
-              </button>
             </div>
           </section>
 

@@ -791,6 +791,166 @@ export default class AppController {
       });
   }
 
+  async showProfileEdit() {
+    if (!this.isAuthenticated || !this.user?.uid) {
+      this.showLogin();
+      return;
+    }
+
+    this.profileView.renderEdit(this.user);
+    this.translateCurrentView();
+
+    const form = document.getElementById("profile-edit-form");
+    const message = document.getElementById("profile-edit-message");
+    const imageInput = document.getElementById("edit-profile-image");
+    const imagePreview = document.getElementById("edit-profile-preview");
+    const removePhoto = document.getElementById("remove-profile-photo");
+    const saveButton = document.getElementById("save-profile-button");
+
+    let previewUrl = null;
+
+    // Cargar la fotografía que ya está guardada en IndexedDB.
+    try {
+      const currentImage = await this.localFileService.getProfileImage(
+        this.user.uid,
+      );
+
+      if (currentImage && imagePreview) {
+        previewUrl = URL.createObjectURL(currentImage);
+        imagePreview.src = previewUrl;
+      }
+    } catch (error) {
+      console.error("No se pudo cargar la fotografía actual:", error);
+    }
+
+    // Previsualizar una nueva fotografía.
+    imageInput?.addEventListener("change", () => {
+      const file = imageInput.files?.[0];
+      if (!file) return;
+
+      const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+
+      if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+        message.textContent = "Selecciona PNG, JPG o WebP de máximo 5 MB.";
+        imageInput.value = "";
+        return;
+      }
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+
+      previewUrl = URL.createObjectURL(file);
+      imagePreview.src = previewUrl;
+      message.textContent = "";
+
+      // Una nueva imagen sustituye la opción de eliminar la anterior.
+      if (removePhoto) removePhoto.checked = false;
+    });
+
+    removePhoto?.addEventListener("change", () => {
+      if (removePhoto.checked && !imageInput?.files?.length) {
+        imagePreview.src = "assets/images/default-avatar.png";
+      } else if (!removePhoto.checked) {
+        this.localFileService.getProfileImage(this.user.uid).then((blob) => {
+          if (!imageInput?.files?.length && blob) {
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = URL.createObjectURL(blob);
+            imagePreview.src = previewUrl;
+          }
+        });
+      }
+    });
+
+    const goBack = () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      this.showProfile();
+    };
+
+    document
+      .getElementById("cancel-profile-edit")
+      ?.addEventListener("click", goBack);
+
+    document
+      .getElementById("cancel-profile-edit-footer")
+      ?.addEventListener("click", goBack);
+
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const nickname = document.getElementById("edit-nickname").value.trim();
+      const fullName = document.getElementById("edit-fullname").value.trim();
+      const ageValue = document.getElementById("edit-age").value;
+
+      if (nickname.length < 3) {
+        message.textContent = "El nickname debe tener al menos 3 caracteres.";
+        return;
+      }
+
+      const imageFile = imageInput?.files?.[0] || null;
+
+      const splitValues = (value) =>
+        value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+
+      const profileData = {
+        nickname,
+        fullName,
+        age: ageValue ? Number(ageValue) : null,
+        profession: document.getElementById("edit-profession").value.trim(),
+        bio: document.getElementById("edit-bio").value.trim(),
+        country: document.getElementById("edit-country").value.trim(),
+        province: document.getElementById("edit-province").value.trim(),
+        city: document.getElementById("edit-city").value.trim(),
+        contentTypes: splitValues(
+          document.getElementById("edit-content-types").value,
+        ),
+        favoriteGenres: splitValues(
+          document.getElementById("edit-favorite-genres").value,
+        ),
+        musicGenres: splitValues(
+          document.getElementById("edit-music-genres").value,
+        ),
+        newsletter: document.getElementById("edit-newsletter").checked,
+      };
+
+      saveButton.disabled = true;
+      message.textContent = "Guardando cambios...";
+
+      try {
+        // Guardar o eliminar la fotografía en el dispositivo.
+        if (imageFile) {
+          await this.localFileService.saveProfileImage(
+            this.user.uid,
+            imageFile,
+          );
+          profileData.hasCustomPhoto = true;
+        } else if (removePhoto?.checked) {
+          await this.localFileService.deleteProfileImage(this.user.uid);
+          profileData.hasCustomPhoto = false;
+        }
+
+        // Actualizar los datos del usuario en Firestore.
+        await this.userService.updateUserProfile(this.user.uid, profileData);
+
+        // Recuperar el perfil actualizado.
+        const authUser = this.authService.getCurrentUser();
+
+        this.user = await this.userService.getCurrentUserProfile(authUser);
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+
+        this.showToast("Tu perfil se ha actualizado correctamente.");
+        await this.showProfile();
+      } catch (error) {
+        console.error("Error actualizando el perfil:", error);
+        message.textContent =
+          error.message || "No se pudieron guardar los cambios.";
+        saveButton.disabled = false;
+      }
+    });
+  }
+
   loadSettings() {
     return this.settingsModel.load();
   }
@@ -1179,7 +1339,7 @@ export default class AppController {
     await this.audioManager.previewMusic(song.path, {
       volume: this.settings.audio.volume,
       duration: 8000,
-      fadeDuration: 800
+      fadeDuration: 800,
     });
   }
 
@@ -1206,7 +1366,7 @@ export default class AppController {
     await this.audioManager.previewEffect(effect.path, {
       volume: 0.35,
       duration: 4000,
-      fadeDuration: 500
+      fadeDuration: 500,
     });
   }
 
