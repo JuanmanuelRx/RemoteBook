@@ -617,7 +617,7 @@ export default class AppController {
       select.value = option.value;
     };
 
-    setOptions([], [], "Cargando países...");
+    setOptions(countrySelect, [], "Cargando países...");
 
     try {
       const countries = await this.locationService.getCountries();
@@ -646,15 +646,15 @@ export default class AppController {
       }
     } catch (error) {
       console.error("No se pudieron cargar los países:", error);
-      setOptions([], [], "No se pudieron cargar los países");
+      setOptions(countrySelect, [], "No se pudieron cargar los países");
     }
 
     async function loadCities(countryCode, regionCode, restore = false) {
       citySelect.disabled = true;
-      setOptions([], [], "Cargando ciudades...");
+      setOptions(citySelect, [], "Cargando ciudades...");
 
       if (!countryCode || !regionCode) {
-        setOptions([], [], "Selecciona primero una región");
+        setOptions(citySelect, [], "Selecciona primero una región");
         return;
       }
 
@@ -684,7 +684,7 @@ export default class AppController {
         }
       } catch (error) {
         console.error("No se pudieron cargar las ciudades:", error);
-        setOptions([], [], "Error cargando ciudades");
+        setOptions(citySelect, [], "Error cargando ciudades");
 
         if (restore && savedUser.city) {
           addLegacyOption(citySelect, savedUser.city, "legacy-city");
@@ -696,8 +696,8 @@ export default class AppController {
       regionSelect.disabled = true;
       citySelect.disabled = true;
 
-      setOptions([], [], "Cargando regiones...");
-      setOptions([], [], "Selecciona primero una región");
+      setOptions(regionSelect, [], "Cargando regiones...");
+      setOptions(citySelect, [], "Selecciona primero una región");
 
       try {
         const regions = await this.locationService.getRegions(countryCode);
@@ -741,8 +741,8 @@ export default class AppController {
     countrySelect.addEventListener("change", async () => {
       const countryCode = countrySelect.value;
 
-      setOptions([], [], "Selecciona primero una región");
-      setOptions([], [], "Selecciona primero una región");
+      setOptions(regionSelect, [], "Selecciona primero una región");
+      setOptions(citySelect, [], "Selecciona primero una región");
 
       regionSelect.disabled = true;
       citySelect.disabled = true;
@@ -754,7 +754,7 @@ export default class AppController {
 
     regionSelect.addEventListener("change", async () => {
       citySelect.disabled = true;
-      setOptions([], [], "Selecciona primero una región");
+      setOptions(citySelect, [], "Selecciona primero una región");
 
       const countryCode = countrySelect.value;
       const regionCode = regionSelect.value;
