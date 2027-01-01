@@ -358,11 +358,18 @@ export default class AppController {
       .filter(Boolean);
   }
 
-  showHome() {
+  async showHome() {
     if (!this.isAuthenticated) {
       this.navigate("login");
       return;
     }
+    // Liberar la URL de imagen anterior.
+    if (this.profileImageUrl) {
+      URL.revokeObjectURL(this.profileImageUrl);
+      this.profileImageUrl = null;
+    }
+    // Mostrar inicialmente la foto del proveedor o el avatar predeterminado.
+    const profilePhoto = this.user?.photoURL || "assets/images/default-avatar.png";
     this.homeView.render(
       this.books,
       this.selectedGenres,
@@ -370,7 +377,26 @@ export default class AppController {
       this.searchMode,
       this.collectionIds,
       this.settings.behavior.order,
+      profilePhoto,
     );
+    // Recuperar la fotografía personalizada desde IndexedDB.
+    try {
+      const imageBlob = await this.localFileService.getProfileImage(
+        this.user.uid,
+      );
+      if (imageBlob) {
+        this.profileImageUrl = URL.createObjectURL(imageBlob);
+        const image = document.getElementById("home-profile-image");
+        if (image) {
+          image.src = this.profileImageUrl;
+        }
+      }
+    } catch (error) {
+      console.error(
+        "No se pudo cargar la fotografía del perfil en HomeView:",
+        error,
+      );
+    }
     document
       .getElementById("search-book")
       ?.addEventListener("input", (event) => {

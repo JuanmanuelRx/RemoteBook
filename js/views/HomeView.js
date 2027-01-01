@@ -18,7 +18,15 @@ export default class HomeView {
         : [];
   }
 
-  render(books, selectedGenres = [], showAllGenres = false, searchMode = "OR", collectionIds = [], order = "title-asc") {
+  render(
+    books,
+    selectedGenres = [],
+    showAllGenres = false,
+    searchMode = "OR",
+    collectionIds = [],
+    order = "title-asc",
+    profilePhoto = "assets/images/default-avatar.png"
+  ) {
     // Primero se muestran los géneros que realmente existen en el catálogo.
     const catalogGenres = [...new Set(
       books.flatMap((book) => this.getBookGenres(book))
@@ -55,9 +63,19 @@ export default class HomeView {
             <img src="assets/images/remotebook-icono.png" alt="Logo RemoteBook" class="header-logo">
             <h1>RemoteBook</h1>
           </div>
-          <button class="profile-button" type="button" id="profile-button"
-            aria-label="Abrir perfil" title="Perfil">
-            <span aria-hidden="true">👤</span>
+          <button 
+            class="profile-button" 
+            type="button" 
+            id="profile-button" 
+            aria-label="Abrir perfil" 
+            title="Perfil"
+          >
+            <img
+              id="home-profile-image"
+              src="${this.escapeHTML(profilePhoto)}"
+              alt="Fotografía de perfil"
+              onerror="this.onerror=null; this.src='assets/images/default-avatar.png';"
+            >
           </button>
         </header>
 

@@ -1049,26 +1049,37 @@ body.theme-dark .social-auth-button:hover:not(:disabled) {
 }
 .home-header .brand { display: flex; align-items: center; min-width: 0; }
 .home-header .profile-button {
-  display: inline-flex;
-  flex: 0 0 46px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: 1px solid var(--rb-border);
-  border-radius: 50%;
-  background: var(--rb-accent-soft);
-  color: var(--rb-accent);
-  cursor: pointer;
-  transition: background-color .18s ease, border-color .18s ease;
 }
-.home-header .profile-button span {
-  font-size: 21px;
-  line-height: 1;
+.home-header .profile-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-header .profile-button img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
 }
 .home-header .profile-button:hover {
-  border-color: var(--rb-accent);
+  border: 1px solid var(--rb-accent);
   background: var(--rb-surface-soft);
 }
 
