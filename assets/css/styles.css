@@ -2707,6 +2707,291 @@ body.theme-dark #profile-edit-form label {
   color: #f4f1ed;
 }
 
+/* =========================================================
+   SPOTIFY VIEW — CATÁLOGO MUSICAL
+========================================================= */
+
+.spotify-screen {
+  min-height: 100vh;
+  padding-bottom: 90px;
+  background: var(--app-background, #f4f7fb);
+  color: var(--app-text, #202833);
+}
+
+.spotify-header {
+  padding: 24px clamp(18px, 5vw, 64px);
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--border-color, #dce3eb);
+}
+
+.spotify-heading {
+  margin-top: 24px;
+}
+
+.spotify-eyebrow {
+  color: #1db954;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.spotify-heading h1 {
+  margin: 8px 0;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+}
+
+.spotify-heading p,
+.spotify-intro p {
+  color: var(--muted-text, #687586);
+  line-height: 1.6;
+}
+
+.spotify-content {
+  width: min(1200px, 92%);
+  margin: 28px auto;
+}
+
+.spotify-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.spotify-intro h2 {
+  margin-bottom: 6px;
+}
+
+.spotify-counter {
+  flex-shrink: 0;
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: rgba(29, 185, 84, 0.12);
+  color: #168b42;
+  font-weight: 700;
+}
+
+.spotify-search {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.spotify-search span {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.spotify-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color, #dce3eb);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  color: var(--app-text, #202833);
+  font: inherit;
+}
+
+.spotify-filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 18px 0 26px;
+}
+
+.spotify-filter-button {
+  padding: 8px 13px;
+  border: 1px solid var(--border-color, #dce3eb);
+  border-radius: 22px;
+  background: var(--surface, #ffffff);
+  color: var(--app-text, #202833);
+  cursor: pointer;
+}
+
+.spotify-filter-button:hover,
+.spotify-filter-button.active {
+  border-color: #1db954;
+  background: #1db954;
+  color: #ffffff;
+}
+
+.spotify-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, 235px), 1fr)
+  );
+  gap: 20px;
+}
+
+.spotify-card {
+  overflow: hidden;
+  border: 1px solid var(--border-color, #dce3eb);
+  border-radius: 16px;
+  background: var(--surface, #ffffff);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.spotify-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.12);
+}
+
+.spotify-cover-wrapper {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #22282d;
+}
+
+.spotify-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.spotify-cover-label {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #1db954;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.spotify-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 16px;
+}
+
+.spotify-genre {
+  color: #1b9c4c;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.spotify-card-content h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.spotify-card-content p {
+  min-height: 42px;
+  margin: 0;
+  color: var(--muted-text, #687586);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.spotify-open-button {
+  display: inline-flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #1db954;
+  color: #ffffff;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.spotify-open-button:hover {
+  background: #168d40;
+}
+
+.spotify-empty {
+  grid-column: 1 / -1;
+  padding: 28px;
+  text-align: center;
+  color: var(--muted-text, #687586);
+}
+
+/* Tema oscuro */
+
+body.theme-dark .spotify-screen {
+  background: #15191d;
+  color: #f3f4f6;
+}
+
+body.theme-dark .spotify-header,
+body.theme-dark .spotify-card,
+body.theme-dark .spotify-search input,
+body.theme-dark .spotify-filter-button {
+  background: #20262b;
+  color: #f3f4f6;
+  border-color: #343d44;
+}
+
+body.theme-dark .spotify-card-content p,
+body.theme-dark .spotify-heading p,
+body.theme-dark .spotify-intro p {
+  color: #b7c0c8;
+}
+
+body.theme-dark .spotify-filter-button:hover,
+body.theme-dark .spotify-filter-button.active {
+  background: #1db954;
+  border-color: #1db954;
+  color: #ffffff;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .spotify-content {
+    width: 94%;
+    margin-top: 20px;
+  }
+
+  .spotify-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .spotify-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .spotify-card-content {
+    padding: 11px;
+  }
+
+  .spotify-card-content h3 {
+    font-size: 0.95rem;
+  }
+
+  .spotify-card-content p {
+    min-height: 55px;
+    font-size: 0.8rem;
+  }
+
+  .spotify-open-button {
+    padding: 9px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .spotify-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 /* =====================================================================
    14. MODO OSCURO (TODAS LAS VISTAS)
 ===================================================================== */

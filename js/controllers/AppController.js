@@ -8,9 +8,11 @@ import RegisterView from "../views/RegisterView.js";
 import ProfileView from "../views/ProfileView.js";
 import SettingsView from "../views/SettingsView.js";
 import AudioPickerView from "../views/AudioPickerView.js";
+import SpotifyView from "../views/SpotifyView.js";
 
 import AudioModel from "../models/AudioModel.js";
 import SettingsModel from "../models/SettingsModel.js";
+import SpotifyModel from "../models/SpotifyModel.js";
 
 import AudioManager from "../utils/AudioManager.js";
 import AudioStorage from "../utils/AudioStorage.js";
@@ -19,6 +21,7 @@ import AuthService from "../services/AuthService.js";
 import UserService from "../services/UserService.js";
 import LocalFileService from "../services/LocalFileService.js";
 import LocationService from "../services/LocationService.js";
+import SpotifyService from "../services/SpotifyService.js";
 
 import { initialBooks } from "../data/catalog.js";
 
@@ -122,9 +125,11 @@ export default class AppController {
     this.profileView = new ProfileView();
     this.settingsView = new SettingsView();
     this.audioPickerView = new AudioPickerView();
+    this.spotifyView = new SpotifyView();
 
     this.audioModel = new AudioModel();
     this.settingsModel = new SettingsModel();
+    this.spotifyModel = new SpotifyModel();
 
     this.audioManager = new AudioManager();
     this.audioStorage = new AudioStorage();
@@ -133,6 +138,7 @@ export default class AppController {
     this.userService = new UserService();
     this.localFileService = new LocalFileService();
     this.locationService = new LocationService();
+    this.spotifyService = new SpotifyService();
 
     this.profileImageUrl = null;
     this.authUnsubscribe = null;
@@ -225,6 +231,9 @@ export default class AppController {
         break;
       case "settings":
         this.showSettings(params);
+        break;
+      case "spotify":
+        this.showSpotify();
         break;
       default:
         this.showHome(params);
@@ -858,7 +867,9 @@ export default class AppController {
     const form = document.getElementById("register-form");
     const message = document.getElementById("register-message");
     const password = document.getElementById("register-password");
-    const passwordConfirm = document.getElementById("register-password-confirm");
+    const passwordConfirm = document.getElementById(
+      "register-password-confirm",
+    );
     const toggle = document.getElementById("toggle-register-password");
     const imageInput = document.getElementById("profile-image");
     const imagePreview = document.getElementById("profile-image-preview");
@@ -1250,6 +1261,69 @@ export default class AppController {
     });
   }
 
+  async showSpotify() {
+    if (!this.isAuthenticated) {
+      this.navigate("login");
+      return;
+    }
+    this.renderSpotifyCatalog();
+    document
+      .getElementById("spotify-back")
+      ?.addEventListener("click", () => this.showSettings());
+  }
+
+  renderSpotifyCatalog() {
+    const playlists = this.spotifyModel.getAllPlaylists();
+    const genres = this.spotifyModel.getGenres();
+    this.spotifyView.render(playlists, genres);
+    this.spotifyView.loadCovers(this.spotifyService);
+    document.getElementById("spotify-search")?.addEventListener("input", (event) => {
+      const value = event.target.value;
+      const cursor = event.target.selectionStart;
+      this.spotifyView.searchText = value;
+      this.renderSpotifyCatalog();
+      const search = document.getElementById("spotify-search");
+      search?.focus();
+      search?.setSelectionRange(cursor, cursor);
+    });
+    document.querySelectorAll("[data-spotify-genre]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.spotifyView.selectedGenre = button.dataset.spotifyGenre;
+        this.renderSpotifyCatalog();
+      });
+    });
+  }
+
+  bindSpotifyFilters() {
+    document.querySelectorAll("[data-spotify-genre]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.spotifyView.selectedGenre = button.dataset.spotifyGenre;
+        this.spotifyView.render(
+          this.spotifyModel.getAllPlaylists(),
+          this.spotifyModel.getGenres(),
+        );
+        this.spotifyView.loadCovers(this.spotifyService);
+        this.bindSpotifyFilters();
+        this.bindSpotifySearch();
+      });
+    });
+  }
+
+  bindSpotifySearch() {
+    document
+      .getElementById("spotify-search")
+      ?.addEventListener("input", (event) => {
+        this.spotifyView.searchText = event.target.value;
+        this.spotifyView.render(
+          this.spotifyModel.getAllPlaylists(),
+          this.spotifyModel.getGenres(),
+        );
+        this.spotifyView.loadCovers(this.spotifyService);
+        this.bindSpotifyFilters();
+        this.bindSpotifySearch();
+      });
+  }
+
   loadSettings() {
     return this.settingsModel.load();
   }
@@ -1305,9 +1379,12 @@ export default class AppController {
       contacts: contactsAvailable,
     });
     this.translateCurrentView();
-    document
-      .getElementById("settings-back")
-      ?.addEventListener("click", () => this.showHome());
+    document.getElementById("settings-back")?.addEventListener("click", () => {
+      this.showHome();
+    });
+    document.getElementById("open-spotify")?.addEventListener("click", () => {
+      this.navigate("spotify");
+    });
     const simpleBindings = {
       "setting-theme": ["appearance", "theme"],
       "setting-font": ["appearance", "fontSize"],

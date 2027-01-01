@@ -68,6 +68,26 @@ export default class SettingsView {
             </div>
           `)}
 
+          ${section("🎵","Música y Spotify","Explora las emisoras y playlists musicales disponibles.",`
+            <div class="settings-static-row">
+              <strong>Catálogo musical</strong>
+              <span>17 playlists disponibles</span>
+            </div>
+            <div class="setting-actions">
+              <button
+                type="button"
+                class="secondary-setting-button"
+                id="open-spotify"
+              >
+                🎧 Explorar Spotify
+              </button>
+            </div>
+            <p class="setting-note">
+              RemoteBook utiliza enlaces y portadas de Spotify.
+              No almacena canciones MP3 ni archivos de música.
+            </p>
+          `)}
+
           ${section("🔐", "Privacidad y permisos", "Controla los permisos que RemoteBook podrá solicitar cuando utilices una función.", `
             ${toggle("setting-camera", "Permitir uso de cámara", settings.privacy.camera, "Preferencia para fotografiar portadas. El navegador solicitará permiso al usar la cámara.")}
             ${toggle("setting-image-upload", "Permitir seleccionar imágenes del dispositivo", settings.privacy.imageUpload, "Permite preparar la selección de una portada desde archivos o galería.")}
