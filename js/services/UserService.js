@@ -49,10 +49,9 @@ export default class UserService {
 
   async getCurrentUserProfile(authUser) {
     if (!authUser) return null;
-
     const profile = await this.getUserProfile(authUser.uid);
-
-    return UserModel.fromFirebase(authUser, profile || {});
+    if (!profile) return null;
+    return UserModel.fromFirebase(authUser, profile);
   }
 
   async updateUserProfile(uid, data) {
