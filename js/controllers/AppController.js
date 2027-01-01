@@ -1277,15 +1277,17 @@ export default class AppController {
     const genres = this.spotifyModel.getGenres();
     this.spotifyView.render(playlists, genres);
     this.spotifyView.loadCovers(this.spotifyService);
-    document.getElementById("spotify-search")?.addEventListener("input", (event) => {
-      const value = event.target.value;
-      const cursor = event.target.selectionStart;
-      this.spotifyView.searchText = value;
-      this.renderSpotifyCatalog();
-      const search = document.getElementById("spotify-search");
-      search?.focus();
-      search?.setSelectionRange(cursor, cursor);
-    });
+    document
+      .getElementById("spotify-search")
+      ?.addEventListener("input", (event) => {
+        const value = event.target.value;
+        const cursor = event.target.selectionStart;
+        this.spotifyView.searchText = value;
+        this.renderSpotifyCatalog();
+        const search = document.getElementById("spotify-search");
+        search?.focus();
+        search?.setSelectionRange(cursor, cursor);
+      });
     document.querySelectorAll("[data-spotify-genre]").forEach((button) => {
       button.addEventListener("click", () => {
         this.spotifyView.selectedGenre = button.dataset.spotifyGenre;
@@ -1570,7 +1572,6 @@ export default class AppController {
 
   renderAudioPicker() {
     this.audioPickerView.render({
-      music: this.audioModel.getAllMusic(),
       effects: this.audioModel.getAllEffects(),
       personalTracks: this.personalMusicTracks,
       settings: this.settings,
@@ -1654,14 +1655,6 @@ export default class AppController {
               this.showSettings();
               break;
 
-            case "preview-music":
-              await this.previewCatalogMusic(id);
-              break;
-
-            case "select-music":
-              this.selectCatalogMusic(id);
-              break;
-
             case "preview-effect":
               await this.previewAudioEffect(id);
               break;
@@ -1706,33 +1699,6 @@ export default class AppController {
         this.personalMusicTracks = await this.audioStorage.getAllTracks();
         this.renderAudioPicker();
       });
-  }
-
-  async previewCatalogMusic(id) {
-    const song = this.audioModel.getMusicById(id);
-    if (!song) return;
-
-    await this.audioManager.previewMusic(song.path, {
-      volume: this.settings.audio.volume,
-      duration: 8000,
-      fadeDuration: 800,
-    });
-  }
-
-  selectCatalogMusic(id) {
-    const song = this.audioModel.getMusicById(id);
-    if (!song) return;
-
-    this.audioManager.stopMusic();
-
-    this.settings.audio.musicId = song.id;
-    this.settings.audio.personalMusicId = null;
-
-    this.saveSettings();
-    this.applyAudioSettings();
-    this.renderAudioPicker();
-
-    this.showToast(`Canción seleccionada: ${song.name}`);
   }
 
   async previewAudioEffect(id) {
@@ -1815,45 +1781,29 @@ export default class AppController {
 
   async applyAudioSettings() {
     const audio = this.settings.audio;
-
     this.audioManager.setMusicVolume(audio.volume);
     this.audioManager.setMusicLoop(audio.loop);
-
-    if (!audio.musicEnabled) {
+    // Si la música personal está desactivada, detenerla.
+    if (!audio.musicEnabled || !audio.personalMusicId) {
       this.audioManager.stopMusic();
       return;
     }
-
-    if (audio.personalMusicId) {
+    try {
       const track = await this.audioStorage.getTrackById(audio.personalMusicId);
-
       if (!track?.blob) {
         this.audioManager.stopMusic();
         return;
       }
-
       this.releasePersonalMusicUrl();
       this.personalMusicUrl = URL.createObjectURL(track.blob);
-
       await this.audioManager.playMusic(this.personalMusicUrl, {
         volume: audio.volume,
         loop: audio.loop,
       });
-
-      return;
-    }
-
-    const song = this.audioModel.getMusicById(audio.musicId);
-
-    if (!song) {
+    } catch (error) {
+      console.error("No se pudo reproducir la música personal:", error);
       this.audioManager.stopMusic();
-      return;
     }
-
-    await this.audioManager.playMusic(song.path, {
-      volume: audio.volume,
-      loop: audio.loop,
-    });
   }
 
   toggleGenre(genre) {

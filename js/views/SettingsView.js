@@ -50,14 +50,14 @@ export default class SettingsView {
 
             <div class="setting-actions">
               <button type="button" class="secondary-setting-button" id="open-audio-picker">
-                🎵 Gestionar colección de audio
+                📁 Mi música y efectos de sonido
               </button>
               <button type="button" class="secondary-setting-button" id="request-notifications">
                 Permitir notificaciones
               </button>
             </div>
             <p class="setting-note" id="selected-audio-status">
-              Selecciona tus canciones y efectos de sonido.
+              Administra tus 10 canciones personales y los efectos de sonido.
             </p>
 
             <p class="setting-note" id="notification-permission-status">Permiso del navegador: ${capabilities.notification || "sin consultar"}</p>
