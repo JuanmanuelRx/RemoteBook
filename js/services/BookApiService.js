@@ -1,4 +1,4 @@
-
+import { GOOGLE_BOOKS_API_KEY } from "../config/apiKeys.local.js";
 const GOOGLE_BOOKS_ENDPOINTS = [
   "https://www.googleapis.com/books/v1/volumes",
   "https://books.googleapis.com/books/v1/volumes",
@@ -31,6 +31,7 @@ export default class BookApiService {
       printType: "books",
       orderBy: "relevance",
       country: "ES",
+      key: GOOGLE_BOOKS_API_KEY,
     });
     let lastError;
     for (const endpoint of GOOGLE_BOOKS_ENDPOINTS) {
