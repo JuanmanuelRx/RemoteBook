@@ -25,9 +25,7 @@ export default class BookApiService {
     }
     const params = new URLSearchParams({
       q: term,
-      maxResults: String(
-        Math.min(Math.max(Number(maxResults) || 20, 1), 40)
-      ),
+      maxResults: String(Math.min(Math.max(Number(maxResults) || 20, 1), 40)),
       printType: "books",
       orderBy: "relevance",
       country: "ES",
@@ -36,20 +34,15 @@ export default class BookApiService {
     let lastError;
     for (const endpoint of GOOGLE_BOOKS_ENDPOINTS) {
       try {
-        const data = await this.request(
-          `${endpoint}?${params.toString()}`
-        );
+        const data = await this.request(`${endpoint}?${params.toString()}`);
         return Array.isArray(data.items) ? data.items : [];
       } catch (error) {
         lastError = error;
-        console.error(
-          `Error consultando ${endpoint}:`,
-          error
-        );
+        console.error(`Error consultando ${endpoint}:`, error);
       }
     }
     throw new Error(
-      `No se pudo completar la búsqueda en Google Books. ${lastError?.message || "Error desconocido."}`
+      `No se pudo completar la búsqueda en Google Books. ${lastError?.message || "Error desconocido."}`,
     );
   }
 
@@ -66,17 +59,17 @@ export default class BookApiService {
       throw new Error("No se ha indicado el identificador del libro.");
     }
     const encodedId = encodeURIComponent(volumeId);
-    let lastError;
-    for (const endpoint of GOOGLE_BOOKS_ENDPOINTS) {
-      try {
-        return await this.request(`${endpoint}/${encodedId}`);
-      } catch (error) {
-        lastError = error;
-        console.error("Error recuperando el libro:", error);
-      }
+    const params = new URLSearchParams({
+      key: GOOGLE_BOOKS_API_KEY,
+    });
+    const endpoint = "https://www.googleapis.com/books/v1/volumes";
+    try {
+      return await this.request(
+        `${endpoint}/${encodedId}?${params.toString()}`,
+      );
+    } catch (error) {
+      console.error("Error recuperando el libro:", error);
+      throw new Error(`No se pudo recuperar el libro. ${error.message}`);
     }
-    throw new Error(
-      `No se pudo recuperar el libro. ${lastError?.message || "Error desconocido."}`
-    );
   }
 }
