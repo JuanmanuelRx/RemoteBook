@@ -4,12 +4,29 @@ export default class LibraryView {
   }
 
   render(book, isInCollection = false, collectionCount = 0) {
-    const genres = Array.isArray(book.genres) ? book.genres : book.genre ? [book.genre] : [];
-    const value = (field, fallback = "No especificado") => this.escapeHTML(book[field] || fallback);
+    const genres = Array.isArray(book.genres)
+      ? book.genres
+      : book.genre
+        ? [book.genre]
+        : [];
+    const value = (field, fallback = "No especificado") =>
+      this.escapeHTML(book[field] || fallback);
     const collectionFull = collectionCount >= 10;
     const collectionAction = isInCollection
       ? `<button type="button" id="toggle-collection" class="collection-action remove">Quitar de mi biblioteca</button>`
       : `<button type="button" id="toggle-collection" class="collection-action" ${collectionFull ? "disabled" : ""}>Añadir a mi biblioteca</button>`;
+    const readerAction = 
+    book.source === "google-books" && 
+    (book.pdfAvailable || book.webReaderLink || book.previewLink)
+      ? `
+        <button
+          type="button"
+          id="open-integrated-reader"
+          class="reader-action-button"
+        >
+          Leer libro
+        </button>
+      ` : "";
 
     this.app.innerHTML = `
       <div class="library-detail-screen">
@@ -32,8 +49,10 @@ export default class LibraryView {
               </div>
               <div class="collection-action-area">
                 ${collectionAction}
+                ${readerAction}
                 <p class="collection-counter">${collectionCount}/10 libros guardados en tu colección</p>
-                ${collectionFull && !isInCollection ? '<p class="collection-limit-message">Has alcanzado el límite de 10 libros. Quita uno de tu colección para añadir otro.</p>' : ""}
+                ${collectionFull && !isInCollection ? 
+                '<p class="collection-limit-message">Has alcanzado el límite de 10 libros. Quita uno de tu colección para añadir otro.</p>' : ""}
               </div>
             </div>
           </section>
@@ -75,8 +94,16 @@ export default class LibraryView {
   }
 
   escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[character]);
+    return String(value ?? "").replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
   }
 }

@@ -1,35 +1,47 @@
+
 export default class BookSearchView {
   constructor() {
     this.app = document.getElementById("app");
   }
+
   render(results = [], message = "") {
     this.app.innerHTML = `
       <section class="book-api-search">
-        <h2>Buscar libros en Google Books</h2>
-        <form id="book-search-form" class="book-search-form">
-          <label for="book-search-query">
-            Título, autor o ISBN
-          </label>
-          <div class="book-search-controls">
-            <input
-              type="search"
-              id="book-search-query"
-              placeholder="Ej. Los miserables"
-              required
-            >
-            <button type="submit" id="book-search-submit">
-              Buscar
-            </button>
+        <header class="book-api-header">
+          <button type="button" id="back-add-book">
+            ← Volver a Añadir libro
+          </button>
+          <h1>RemoteBook</h1>
+        </header>
+
+        <main class="book-api-content">
+          <h2>Buscar libros en Google Books</h2>
+          <p>Busca por título, autor o ISBN.</p>
+
+          <form id="book-search-form" class="book-search-form">
+            <label for="book-search-query">Título, autor o ISBN</label>
+
+            <div class="book-search-controls">
+              <input
+                type="search"
+                id="book-search-query"
+                placeholder="Ej. Los miserables"
+                required
+              >
+              <button type="submit" id="book-search-submit">
+                Buscar
+              </button>
+            </div>
+          </form>
+
+          <p id="book-search-message" aria-live="polite">
+            ${this.escapeHTML(message)}
+          </p>
+
+          <div id="book-search-results" class="book-search-results">
+            ${results.map((volume) => this.renderResult(volume)).join("")}
           </div>
-        </form>
-
-        <p id="book-search-message" aria-live="polite">
-          ${this.escapeHTML(message)}
-        </p>
-
-        <div id="book-search-results" class="book-search-results">
-          ${results.map((volume) => this.renderResult(volume)).join("")}
-        </div>
+        </main>
       </section>
     `;
   }
@@ -48,7 +60,9 @@ export default class BookSearchView {
     return `
       <article class="book-api-result">
         <img
-          src="${this.escapeHTML(cover.replace(/^http:\/\//i, "https://"))}"
+          src="${this.escapeHTML(
+            cover.replace(/^http:\/\//i, "https://")
+          )}"
           alt="Portada de ${this.escapeHTML(title)}"
           loading="lazy"
         >
@@ -62,7 +76,7 @@ export default class BookSearchView {
             class="select-api-book"
             data-volume-id="${this.escapeHTML(volume.id)}"
           >
-            Seleccionar libro
+            Importar al catálogo
           </button>
         </div>
       </article>

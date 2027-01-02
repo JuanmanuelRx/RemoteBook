@@ -9,10 +9,13 @@ import ProfileView from "../views/ProfileView.js";
 import SettingsView from "../views/SettingsView.js";
 import AudioPickerView from "../views/AudioPickerView.js";
 import SpotifyView from "../views/SpotifyView.js";
+import BookSearchView from "../views/BookSearchView.js";
+import ReaderView from "../views/ReaderView.js";
 
 import AudioModel from "../models/AudioModel.js";
 import SettingsModel from "../models/SettingsModel.js";
 import SpotifyModel from "../models/SpotifyModel.js";
+import BookModel from "../models/BookModel.js";
 
 import AudioManager from "../utils/AudioManager.js";
 import AudioStorage from "../utils/AudioStorage.js";
@@ -22,6 +25,7 @@ import UserService from "../services/UserService.js";
 import LocalFileService from "../services/LocalFileService.js";
 import LocationService from "../services/LocationService.js";
 import SpotifyService from "../services/SpotifyService.js";
+import BookApiService from "../services/BookApiService.js";
 
 import { initialBooks } from "../data/catalog.js";
 
@@ -126,6 +130,8 @@ export default class AppController {
     this.settingsView = new SettingsView();
     this.audioPickerView = new AudioPickerView();
     this.spotifyView = new SpotifyView();
+    this.bookSearchView = new BookSearchView();
+    this.readerView = new ReaderView();
 
     this.audioModel = new AudioModel();
     this.settingsModel = new SettingsModel();
@@ -139,6 +145,7 @@ export default class AppController {
     this.localFileService = new LocalFileService();
     this.locationService = new LocationService();
     this.spotifyService = new SpotifyService();
+    this.bookApiService = new BookApiService();
 
     this.profileImageUrl = null;
     this.authUnsubscribe = null;
@@ -234,6 +241,12 @@ export default class AppController {
         break;
       case "spotify":
         this.showSpotify();
+        break;
+      case "bookSearch":
+        this.showBookSearch();
+        break;
+      case "reader":
+        this.showReader(params.bookId, params.returnTo ?? "home");
         break;
       default:
         this.showHome(params);
@@ -369,7 +382,8 @@ export default class AppController {
       this.profileImageUrl = null;
     }
     // Mostrar inicialmente la foto del proveedor o el avatar predeterminado.
-    const profilePhoto = this.user?.photoURL || "assets/images/default-avatar.png";
+    const profilePhoto =
+      this.user?.photoURL || "assets/images/default-avatar.png";
     this.homeView.render(
       this.books,
       this.selectedGenres,
@@ -456,6 +470,16 @@ export default class AppController {
       isInCollection,
       this.collectionIds.length,
     );
+
+    document
+      .getElementById("open-integrated-reader")
+      ?.addEventListener("click", () => {
+        this.navigate("reader", {
+          bookId: selectedBook.id,
+          returnTo,
+        });
+      });
+
     this.translateCurrentView();
     this.recordBookVisit(bookId);
     this.notify(
@@ -520,6 +544,11 @@ export default class AppController {
     document
       .getElementById("cancel-add-book")
       ?.addEventListener("click", () => this.showHome());
+    document
+      .getElementById("open-book-api-search")
+      ?.addEventListener("click", () => {
+        this.navigate("bookSearch");
+      });
 
     document
       .getElementById("add-book-form")
@@ -571,6 +600,109 @@ export default class AppController {
         this.selectedGenres = [];
         this.showHome();
       });
+  }
+
+  showBookSearch() {
+    this.bookSearchView.render();
+    this.translateCurrentView();
+
+    document
+      .getElementById("back-add-book")
+      ?.addEventListener("click", () => this.showAddBook());
+    document
+      .getElementById("book-search-form")
+      ?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const input = document.getElementById("book-search-query");
+        const submit = document.getElementById("book-search-submit");
+        const query = input.value.trim();
+
+        if (!query) return;
+
+        submit.disabled = true;
+        this.bookSearchView.showMessage("Buscando libros...");
+
+        try {
+          const results = await this.bookApiService.searchBooks(query, 20);
+          this.bookSearchView.showResults(results);
+          this.bookSearchView.showMessage(
+            results.length
+              ? `${results.length} resultados encontrados.`
+              : "No se han encontrado libros.",
+          );
+        } catch (error) {
+          console.error("Error en la búsqueda de libros:", error);
+          this.bookSearchView.showMessage(error.message);
+        } finally {
+          if (document.getElementById("book-search-submit")) {
+            document.getElementById("book-search-submit").disabled = false;
+          }
+        }
+      });
+
+    document
+      .getElementById("book-search-results")
+      ?.addEventListener("click", async (event) => {
+        const button = event.target.closest(".select-api-book");
+        if (!button) return;
+        const volumeId = button.dataset.volumeId;
+        button.disabled = true;
+        button.textContent = "Importando...";
+        try {
+          // Evitar duplicados de un mismo libro de Google Books.
+          const existingBook = this.books.find(
+            (book) =>
+              book.source === "google-books" && book.externalId === volumeId,
+          );
+          if (existingBook) {
+            this.showLibrary(existingBook.id, "home");
+            return;
+          }
+          const volume = await this.bookApiService.getBookById(volumeId);
+          const nextId =
+            this.books.reduce(
+              (max, book) => Math.max(max, Number(book.id) || 0),
+              0,
+            ) + 1;
+          const newBook = BookModel.fromGoogleBooks(volume, nextId);
+          this.books.push(newBook);
+          this.books.sort((a, b) =>
+            a.title.localeCompare(b.title, "es", {
+              sensitivity: "base",
+            }),
+          );
+          this.saveBooks();
+          this.notify(
+            "bookAdded",
+            "Libro importado",
+            `«${newBook.title}» se ha añadido al catálogo.`,
+          );
+          // No se añade automáticamente a Mi biblioteca:
+          // el usuario podrá hacerlo desde la ficha.
+          this.showLibrary(newBook.id, "home");
+        } catch (error) {
+          console.error("Error importando libro:", error);
+          this.bookSearchView.showMessage(
+            error.message || "No se ha podido importar el libro.",
+          );
+          button.disabled = false;
+          button.textContent = "Importar al catálogo";
+        }
+      });
+  }
+
+  showReader(bookId, returnTo = "home") {
+    const selectedBook = this.books.find((book) => book.id === Number(bookId));
+    if (!selectedBook) {
+      console.error("No se ha encontrado el libro para abrir el lector.");
+      return;
+    }
+    this.readerView.render(selectedBook);
+    this.translateCurrentView();
+    document.getElementById("reader-back")?.addEventListener("click", () => {
+      this.showLibrary(selectedBook.id, returnTo);
+    });
   }
 
   showLogin() {

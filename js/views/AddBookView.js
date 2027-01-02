@@ -19,6 +19,13 @@ export default class AddBookView {
           <h2>Añadir un libro</h2>
           <p>Introduce los datos del libroque quieres añadir a tu biblioteca.</p>
         </section>
+        <section class="book-api-access">
+          <h3>Importar desde Google Books</h3>
+          <p>Busca un libro y recupera automáticamente sus datos y portada.</p>
+          <button type="button" id="open-book-api-search">
+            Buscar en Google Books
+          </button>
+        </section>
         <form id="add-book-form">
           <section class="form-section">
             <h3>Información principal</h3>
